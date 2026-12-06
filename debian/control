@@ -104,6 +104,7 @@ Depends:
  ${misc:Depends},
  norvi-archive-keyring
 Recommends:
+ norvi-appearance-panels (>= 1),
  norvi-window-glass,
  gnome-rounded-blur (>= 2.0.0),
  gnome-shell-extension-lock-screen-suite,
@@ -122,6 +123,7 @@ Description: NorviOS desktop components and apps for Ubuntu
  Installs the NorviOS desktop for GNOME 50 on Ubuntu 26.04 from the NorviTech
  APT repository: the dock, the workspace bar, the transparent top bar, rounded
  blur, the power-only system menu, the lock screen and wallpaper extensions,
+ native Wallpaper and Icons settings when the panel provider is available,
  XNote sticky notes with their placement extension, SnipSnap screenshots and
  the Timecrate backup app.
  .

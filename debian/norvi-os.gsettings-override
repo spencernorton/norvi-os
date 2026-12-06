@@ -1,0 +1,2 @@
+[org.gnome.shell:ubuntu]
+enabled-extensions=['wallpaper-suite@spencercnorton.github.io', 'norvi-edit-icon@norvi.local']

@@ -2,6 +2,10 @@
 
 All notable changes to NorviOS are documented here.
 
+## Unreleased
+
+- Install the native Appearance and Icons panels when the configured archive provides them.
+
 ## 1.5.0 — 2026-11-26
 
 - Package selective application blur for Ubuntu Wayland and preserve the installed v76 desktop preferences. Other materials use their existing renderers.

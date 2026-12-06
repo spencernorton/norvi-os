@@ -161,7 +161,7 @@ repository:
    preserves existing settings. A customized per-user extension keeps precedence.
 
 GNOME loads the updated extensions at the next sign-in. Existing profiles
-keep their enabled extensions. On a fresh profile, open **Extensions** and
+keep their enabled extensions. A fresh Ubuntu profile uses the Wallpaper engine and the Edit Icon menu by default. Explicit extension choices take precedence. Open **Extensions** and
 enable the components you want. If you choose XDock, turn off Ubuntu Dock
 so that a single dock handles the launcher and its keyboard shortcuts.
 To enable just window glass from a terminal, run the following command.
