@@ -102,15 +102,17 @@ Package: norvi-os
 Architecture: all
 Depends:
  ${misc:Depends},
- norvi-archive-keyring
+ norvi-archive-keyring,
+ norvi-appearance-panels (>= 1)
 Recommends:
+ norvi-desktop-icon-menu (>= 1),
  norvi-window-glass,
  gnome-rounded-blur (>= 2.0.0),
  gnome-shell-extension-lock-screen-suite,
  gnome-shell-extension-power-only-quicksettings,
  gnome-shell-extension-transparent-top-bar,
  gnome-shell-extension-workspace-bar (>= 1.0.4),
- gnome-shell-extension-xdock (>= 2.4.0),
+ gnome-shell-extension-xdock (>= 2.8.0),
  wallpaper-suite,
  xnote,
  gnome-shell-extension-xnote-placement,
@@ -122,13 +124,13 @@ Description: NorviOS desktop components and apps for Ubuntu
  Installs the NorviOS desktop for GNOME 50 on Ubuntu 26.04 from the NorviTech
  APT repository: the dock, the workspace bar, the transparent top bar, rounded
  blur, the power-only system menu, the lock screen and wallpaper extensions,
+ native Wallpaper and Icons settings,
  XNote sticky notes with their placement extension, SnipSnap screenshots and
  the Timecrate backup app.
  .
- The components are recommended rather than required, so any one of them can
- be removed without removing this package, and no version is pinned: each
- component updates on its own. It depends on norvi-archive-keyring, which
- keeps the repository source and its signing key current.
+ The desktop requires a Settings package with native Wallpaper and Icons
+ panels and the Norvi archive keyring. The other components update
+ independently and can be removed individually.
  .
  The boot and login styling and the per-user glass theme can be applied
  from the NorviOS source using the instructions on the homepage.

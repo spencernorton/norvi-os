@@ -22,8 +22,24 @@ add_release_package gnome-rounded-blur v2.0.0 gnome-rounded-blur_2.0.0-1_amd64.d
     7a19de3972c8ed0acb1b7b69ca207522354dd2234103097319e25d8e2e17a681
 add_release_package workspace-bar v1.0.4 gnome-shell-extension-workspace-bar_1.0.4_all.deb \
     0ae7b2f6ab6a29f1f87f4ed573f63d72f3ab4e8a001cdae4d1c3143e6986f3a4
-add_release_package xdock v2.4.0 gnome-shell-extension-xdock_2.4.0_all.deb \
-    fd346b78776d373135e3704a26968f099b9a3b01d187c7d3a2b8afc48bfd7f27
+add_release_package xdock v2.8.0 gnome-shell-extension-xdock_2.8.0_all.deb \
+    8275977f56175ec72f4b544307fbb370e170031b29a901009b0e141b8f429828
+# Give the complete pending desktop the same normal APT priority it will have
+# in stable. With its opt-in priority, Ubuntu's stock Settings otherwise wins
+# before APT considers the versioned panel provider. Download the real packages
+# through their signed indexes and qualify them with the existing producer pair.
+for package in gnome-control-center gnome-control-center-data gnome-shell-ubuntu-extensions \
+        icon-manager wallpaper-suite wallpaper-suite-settings-manager; do
+    version=$(LC_ALL=C apt-cache -o APT::Default-Release=resolute-candidate policy "$package" |
+        awk '$1 == "Candidate:" { print $2 }')
+    if [ -z "$version" ] || [ "$version" = '(none)' ]; then
+        echo "The signed package indexes do not yet supply $package." >&2
+        exit 1
+    fi
+    (cd "$repo" && apt-get download "$package=$version")
+done
+dpkg-deb -f "$repo"/gnome-control-center_*_amd64.deb Provides | grep -Fq norvi-appearance-panels
+dpkg-deb -f "$repo"/gnome-shell-ubuntu-extensions_*_all.deb Provides | grep -Fq norvi-desktop-icon-menu
 key=$(mktemp -d)
 trap 'rm -rf "$key"' EXIT
 gpg --homedir "$key" --batch --passphrase '' --quick-generate-key 'Desktop package test' ed25519 sign 1d
@@ -35,17 +51,26 @@ echo 'deb [signed-by=/usr/share/keyrings/norvi-producer-test.gpg] file:/var/tmp/
 apt-get update -qq
 apt-cache policy norvi-os norvi-window-glass gnome-rounded-blur gnome-shell-extension-workspace-bar gnome-shell-extension-xdock > evidence/upgrade-policy.txt
 LC_ALL=C apt -s upgrade > evidence/default-upgrade.txt 2>&1
+grep -Eq '^Inst norvi-os(:[a-z0-9-]+)? ' evidence/default-upgrade.txt
 grep -Eq '^Inst norvi-window-glass(:amd64)? ' evidence/default-upgrade.txt
 
-# Apply the same upgrade policy to the producer's candidates in this guest.
-# The full simulation above includes all configured Ubuntu and Norvi sources.
-mkdir -p "$key/empty-sources.d"
-apt-get -y --no-remove --with-new-pkgs \
-    -o Dir::Etc::sourcelist="$list" -o Dir::Etc::sourceparts="$key/empty-sources.d" upgrade
+# Apply the installed desktop packages from the ordinary upgrade plan. Updating
+# only the metapackage can leave an already installed recommendation at its old
+# version. Keep unrelated guest services running during the desktop checks.
+upgrades=(norvi-os)
+for file in "$repo"/*.deb; do
+    package=$(dpkg-deb -f "$file" Package)
+    if [ "$package" != norvi-os ] &&
+       [ "$(dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null || true)" = installed ] &&
+       awk -v package="$package" '$1 == "Inst" && ($2 == package || index($2, package ":") == 1) { found = 1 } END { exit !found }' evidence/default-upgrade.txt; then
+        upgrades+=("$package")
+    fi
+done
+apt-get -y --no-remove --install-recommends --only-upgrade install "${upgrades[@]}"
 test "$(dpkg-query -W -f='${db:Status-Status}' gnome-rounded-blur)" = installed
 dpkg --compare-versions "$(dpkg-query -W -f='${Version}' gnome-rounded-blur)" ge 2.0.0
 dpkg --compare-versions "$(dpkg-query -W -f='${Version}' gnome-shell-extension-workspace-bar)" ge 1.0.4
-dpkg --compare-versions "$(dpkg-query -W -f='${Version}' gnome-shell-extension-xdock)" ge 2.4.0
+dpkg --compare-versions "$(dpkg-query -W -f='${Version}' gnome-shell-extension-xdock)" ge 2.8.0
 LC_ALL=C apt-get -s remove norvi-window-glass > evidence/optional-glass-removal.txt
 grep -Eq '^Remv norvi-window-glass(:amd64)? ' evidence/optional-glass-removal.txt
 if grep -Eq '^Remv norvi-os(:[a-z0-9-]+)? ' evidence/optional-glass-removal.txt; then

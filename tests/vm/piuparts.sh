@@ -4,11 +4,15 @@
 # the surrounding VM route separately tests every recommended desktop component.
 set -euo pipefail
 base=/tmp/accept/piuparts-base
-debootstrap --variant=minbase --include=ca-certificates,curl,gnupg \
+# minbase creates /etc/localtime even without the zone data it references.
+# Keep tzdata in the baseline so installing and purging Settings dependencies
+# preserves the same functioning system clock configuration.
+debootstrap --variant=minbase --include=ca-certificates,curl,gnupg,tzdata \
     --keyring=/usr/share/keyrings/ubuntu-archive-keyring.gpg \
     resolute "$base" https://archive.ubuntu.com/ubuntu > evidence/debootstrap.log 2>&1 || {
     cat evidence/debootstrap.log; exit 1;
 }
+chroot "$base" test -e /etc/localtime
 # /tmp may be nodev. Bootstrap needs real /dev/null and /dev/urandom before
 # piuparts creates its own chroot and device bind mounts.
 mount --bind /dev "$base/dev"
@@ -17,6 +21,17 @@ install -d "$base/usr/share/keyrings" "$base/etc/apt/apt.conf.d" "$base/etc/apt/
 cp /etc/apt/apt.conf.d/99acceptance-proxy "$base/etc/apt/apt.conf.d/"
 cp /etc/apt/sources.list.d/norvi-candidate.sources "$base/etc/apt/sources.list.d/"
 cp /etc/hosts "$base/etc/hosts"
+# This clean lifecycle chroot qualifies the pending desktop at its eventual
+# stable priority. Ubuntu also ships Settings and Desktop Icons under the same
+# package names. Preserve normal priority for all unrelated guest packages.
+if dpkg-deb -f candidate.deb Depends | grep -Fq norvi-appearance-panels; then
+    install -d "$base/etc/apt/preferences.d"
+    cat > "$base/etc/apt/preferences.d/norvi-appearance-qualification" <<'PREF'
+Package: gnome-control-center gnome-control-center-data gnome-shell-ubuntu-extensions icon-manager wallpaper-suite wallpaper-suite-settings-manager
+Pin: release n=resolute-candidate
+Pin-Priority: 500
+PREF
+fi
 if [ -d archive ]; then
     # The same isolated signing/TLS fixture as the outer guest. Preserve its
     # key through dpkg without relaxing signature or certificate checks.

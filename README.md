@@ -146,7 +146,8 @@ repository:
    sudo apt install -t resolute-candidate norvi-os
    ```
 
-   `norvi-os` is a metapackage. It recommends the desktop components and apps —
+   `norvi-os` is a metapackage. It requires the signed archive keyring and a Settings build with the native
+   Appearance and Icons panels. It recommends the desktop components and apps —
    XDock, gnome-rounded-blur, Workspace Bar, Transparent Top Bar (Auto), Power
    Only Quick Settings, Lock Screen Suite, Wallpaper Suite, XNote with XNote
    Placement, SnipSnap, Timecrate and the window-glass engine — and suggests
@@ -160,8 +161,8 @@ repository:
    The package includes Blur my Shell v76 under its original extension ID. It
    preserves existing settings. A customized per-user extension keeps precedence.
 
-GNOME loads the updated extensions at the next sign-in. Existing profiles
-keep their enabled extensions. On a fresh profile, open **Extensions** and
+GNOME loads the updated extensions at the next sign-in. A fresh Ubuntu profile enables Wallpaper Suite and the Edit Icon menu.
+An existing profile keeps its explicit extension choices. Open **Extensions** and
 enable the components you want. If you choose XDock, turn off Ubuntu Dock
 so that a single dock handles the launcher and its keyboard shortcuts.
 To enable just window glass from a terminal, run the following command.
