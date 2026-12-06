@@ -24,6 +24,22 @@ add_release_package workspace-bar v1.0.4 gnome-shell-extension-workspace-bar_1.0
     0ae7b2f6ab6a29f1f87f4ed573f63d72f3ab4e8a001cdae4d1c3143e6986f3a4
 add_release_package xdock v2.8.0 gnome-shell-extension-xdock_2.8.0_all.deb \
     8275977f56175ec72f4b544307fbb370e170031b29a901009b0e141b8f429828
+# Give the complete pending desktop the same normal APT priority it will have
+# in stable. With its opt-in priority, Ubuntu's stock Settings otherwise wins
+# before APT considers the versioned panel provider. Download the real packages
+# through their signed indexes and qualify them with the existing producer pair.
+for package in gnome-control-center gnome-control-center-data gnome-shell-ubuntu-extensions \
+        icon-manager wallpaper-suite wallpaper-suite-settings-manager; do
+    version=$(LC_ALL=C apt-cache -o APT::Default-Release=resolute-candidate policy "$package" |
+        awk '$1 == "Candidate:" { print $2 }')
+    if [ -z "$version" ] || [ "$version" = '(none)' ]; then
+        echo "The signed package indexes do not yet supply $package." >&2
+        exit 1
+    fi
+    (cd "$repo" && apt-get download "$package=$version")
+done
+dpkg-deb -f "$repo"/gnome-control-center_*_amd64.deb Provides | grep -Fq norvi-appearance-panels
+dpkg-deb -f "$repo"/gnome-shell-ubuntu-extensions_*_all.deb Provides | grep -Fq norvi-desktop-icon-menu
 key=$(mktemp -d)
 trap 'rm -rf "$key"' EXIT
 gpg --homedir "$key" --batch --passphrase '' --quick-generate-key 'Desktop package test' ed25519 sign 1d
