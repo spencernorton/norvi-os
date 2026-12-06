@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<node name="/tech/norvi/IconManager1">
+  <!-- PROPOSED manager 1.0; installed Icon Manager v1.5.0 has no management D-Bus API. -->
+  <!-- Well-known bus tech.norvi.IconManager1. Root also exports SettingsOperations1. -->
+  <interface name="tech.norvi.IconManager1">
+    <method name="GetCapabilities">
+      <arg name="api_major" type="u" direction="out" />
+      <arg name="api_minor" type="u" direction="out" />
+      <arg name="capabilities" type="as" direction="out" />
+      <arg name="limits" type="a{su}" direction="out" />
+    </method>
+    <method name="GetSnapshot">
+      <arg name="instance_id" type="s" direction="out" />
+      <arg name="revision" type="t" direction="out" />
+      <arg name="ready" type="b" direction="out" />
+      <arg name="state" type="s" direction="out" />
+      <arg name="message" type="s" direction="out" />
+      <arg name="running_version" type="s" direction="out" />
+      <arg name="installed_version" type="s" direction="out" />
+      <arg name="restart_needed" type="b" direction="out" />
+    </method>
+    <signal name="SnapshotChanged">
+      <arg name="revision" type="t" />
+    </signal>
+    <method name="GetApplications">
+      <arg name="query" type="s" direction="in" />
+      <arg name="filters" type="as" direction="in" />
+      <arg name="cursor" type="s" direction="in" />
+      <arg name="limit" type="u" direction="in" />
+      <arg name="revision" type="t" direction="out" />
+      <arg name="items" type="a(ssssbbo)" direction="out" />
+      <arg name="next_cursor" type="s" direction="out" />
+      <arg name="matching_total" type="u" direction="out" />
+    </method>
+    <method name="GetApplication">
+      <arg name="desktop_id" type="s" direction="in" />
+      <arg name="application" type="o" direction="out" />
+    </method>
+    <method name="GetHealth">
+      <arg name="health" type="o" direction="out" />
+    </method>
+    <method name="Refresh">
+      <arg name="request_id" type="s" direction="in" />
+      <arg name="operation" type="o" direction="out" />
+    </method>
+    <method name="PrepareArtwork">
+      <arg name="request_id" type="s" direction="in" />
+      <arg name="source" type="h" direction="in" />
+      <arg name="display_name" type="s" direction="in" />
+      <arg name="operation" type="o" direction="out" />
+      <annotation name="org.gtk.GDBus.C.UnixFD" value="true" />
+    </method>
+    <method name="PrepareStoredArtwork">
+      <arg name="request_id" type="s" direction="in" />
+      <arg name="kind" type="s" direction="in" />
+      <arg name="artwork_id" type="s" direction="in" />
+      <arg name="desktop_id" type="s" direction="in" />
+      <arg name="operation" type="o" direction="out" />
+    </method>
+    <method name="ApplyArtwork">
+      <arg name="request_id" type="s" direction="in" />
+      <arg name="desktop_id" type="s" direction="in" />
+      <arg name="prepared" type="o" direction="in" />
+      <arg name="protect_telegram" type="b" direction="in" />
+      <arg name="expected_revision" type="t" direction="in" />
+      <arg name="operation" type="o" direction="out" />
+    </method>
+    <method name="RecoverIcon">
+      <arg name="request_id" type="s" direction="in" />
+      <arg name="desktop_id" type="s" direction="in" />
+      <arg name="action" type="s" direction="in" />
+      <arg name="expected_revision" type="t" direction="in" />
+      <arg name="operation" type="o" direction="out" />
+    </method>
+    <method name="SetLauncherPolicy">
+      <arg name="request_id" type="s" direction="in" />
+      <arg name="desktop_id" type="s" direction="in" />
+      <arg name="policy_id" type="s" direction="in" />
+      <arg name="enabled" type="b" direction="in" />
+      <arg name="expected_revision" type="t" direction="in" />
+      <arg name="operation" type="o" direction="out" />
+    </method>
+    <method name="GetArtwork">
+      <arg name="kind" type="s" direction="in" />
+      <arg name="query" type="s" direction="in" />
+      <arg name="cursor" type="s" direction="in" />
+      <arg name="limit" type="u" direction="in" />
+      <arg name="items" type="a(sssbo)" direction="out" />
+      <arg name="next_cursor" type="s" direction="out" />
+      <arg name="matching_total" type="u" direction="out" />
+    </method>
+    <method name="SetFavorite">
+      <arg name="request_id" type="s" direction="in" />
+      <arg name="artwork_id" type="s" direction="in" />
+      <arg name="favorite" type="b" direction="in" />
+      <arg name="expected_revision" type="t" direction="in" />
+      <arg name="operation" type="o" direction="out" />
+    </method>
+    <method name="GetHistory">
+      <arg name="desktop_id" type="s" direction="in" />
+      <arg name="items" type="a(ssxo)" direction="out" />
+    </method>
+    <method name="GetSets">
+      <arg name="cursor" type="s" direction="in" />
+      <arg name="limit" type="u" direction="in" />
+      <arg name="items" type="a(ssux)" direction="out" />
+      <arg name="next_cursor" type="s" direction="out" />
+    </method>
+    <method name="SaveSet">
+      <arg name="request_id" type="s" direction="in" />
+      <arg name="name" type="s" direction="in" />
+      <arg name="desktop_ids" type="as" direction="in" />
+      <arg name="expected_revision" type="t" direction="in" />
+      <arg name="operation" type="o" direction="out" />
+    </method>
+    <method name="DeleteSet">
+      <arg name="request_id" type="s" direction="in" />
+      <arg name="set_id" type="s" direction="in" />
+      <arg name="expected_revision" type="t" direction="in" />
+      <arg name="operation" type="o" direction="out" />
+    </method>
+    <method name="PrepareSetApply">
+      <arg name="request_id" type="s" direction="in" />
+      <arg name="set_id" type="s" direction="in" />
+      <arg name="operation" type="o" direction="out" />
+    </method>
+    <method name="PrepareBulkRestore">
+      <arg name="request_id" type="s" direction="in" />
+      <arg name="desktop_ids" type="as" direction="in" />
+      <arg name="operation" type="o" direction="out" />
+    </method>
+    <method name="PrepareImport">
+      <arg name="request_id" type="s" direction="in" />
+      <arg name="bundle" type="h" direction="in" />
+      <arg name="operation" type="o" direction="out" />
+      <annotation name="org.gtk.GDBus.C.UnixFD" value="true" />
+    </method>
+    <method name="ApplyPlan">
+      <arg name="request_id" type="s" direction="in" />
+      <arg name="plan" type="o" direction="in" />
+      <arg name="operation" type="o" direction="out" />
+    </method>
+    <method name="PrepareExport">
+      <arg name="request_id" type="s" direction="in" />
+      <arg name="desktop_ids" type="as" direction="in" />
+      <arg name="operation" type="o" direction="out" />
+    </method>
+    <method name="PreviewMaintenance">
+      <arg name="request_id" type="s" direction="in" />
+      <arg name="operation" type="o" direction="out" />
+    </method>
+    <signal name="ApplicationsChanged">
+      <arg name="revision" type="t" />
+    </signal>
+    <signal name="ArtworkChanged">
+      <arg name="revision" type="t" />
+    </signal>
+    <signal name="HealthChanged">
+      <arg name="revision" type="t" />
+    </signal>
+  </interface>
+  <!-- Read-only application detail snapshot. Current and managed asset may be / when unavailable. -->
+  <interface name="tech.norvi.IconApplication1">
+    <property name="Revision" type="t" access="read" />
+    <property name="DesktopId" type="s" access="read" />
+    <property name="Name" type="s" access="read" />
+    <property name="Kind" type="s" access="read" />
+    <property name="Visibility" type="s" access="read" />
+    <property name="VisibilityReason" type="s" access="read" />
+    <property name="Managed" type="b" access="read" />
+    <property name="Status" type="s" access="read" />
+    <property name="CurrentIcon" type="o" access="read" />
+    <property name="OriginalIcon" type="o" access="read" />
+    <property name="ManagedIcon" type="o" access="read" />
+    <property name="Actions" type="as" access="read" />
+    <property name="PolicyId" type="s" access="read" />
+    <property name="PolicyEnabled" type="b" access="read" />
+    <property name="PolicyOffered" type="b" access="read" />
+    <property name="Issues" type="a(sss)" access="read" />
+    <property name="Identity" type="a(ss)" access="read" />
+  </interface>
+  <!-- Normalized staged artwork only; preparation never changes an icon or launcher. -->
+  <interface name="tech.norvi.IconPreparedArtwork1">
+    <property name="CanonicalImage" type="o" access="read" />
+    <property name="PreviewFrames" type="a(uuso)" access="read" />
+    <property name="SourceWidth" type="u" access="read" />
+    <property name="SourceHeight" type="u" access="read" />
+    <property name="Advisories" type="a(ss)" access="read" />
+  </interface>
+  <!-- Immutable preview with expected per-application preconditions. Apply revalidates every item under existing domain locks. -->
+  <interface name="tech.norvi.IconPlan1">
+    <property name="Kind" type="s" access="read" />
+    <property name="Revision" type="t" access="read" />
+    <property name="ItemCount" type="u" access="read" />
+    <property name="CanApply" type="b" access="read" />
+    <property name="Warnings" type="a(ss)" access="read" />
+    <method name="GetPage">
+      <arg name="cursor" type="s" direction="in" />
+      <arg name="limit" type="u" direction="in" />
+      <arg name="items" type="a(sssss)" direction="out" />
+      <arg name="next_cursor" type="s" direction="out" />
+    </method>
+  </interface>
+  <!-- Per-application outcomes, including skips, preserved edits and history retention warnings. -->
+  <interface name="tech.norvi.IconBatchResult1">
+    <method name="GetPage">
+      <arg name="cursor" type="s" direction="in" />
+      <arg name="limit" type="u" direction="in" />
+      <arg name="items" type="a(ssssas)" direction="out" />
+      <arg name="next_cursor" type="s" direction="out" />
+    </method>
+  </interface>
+  <!-- Timestamped synchronization evidence; attention, incomplete evidence, and execution failure remain distinct. -->
+  <interface name="tech.norvi.IconHealth1">
+    <property name="ObservedAtMs" type="x" access="read" />
+    <property name="StateSchema" type="u" access="read" />
+    <property name="AttentionNeeded" type="b" access="read" />
+    <property name="HealthComplete" type="b" access="read" />
+    <property name="LastDiscoveryAtMs" type="x" access="read" />
+    <property name="MaintenanceState" type="s" access="read" />
+    <property name="LastMaintenanceAtMs" type="x" access="read" />
+    <property name="NextMaintenanceAtMs" type="x" access="read" />
+    <property name="AutomationState" type="s" access="read" />
+    <property name="AutomationIssues" type="a(sss)" access="read" />
+    <property name="ManagedCount" type="u" access="read" />
+    <property name="ActiveCount" type="u" access="read" />
+    <property name="DriftedCount" type="u" access="read" />
+    <property name="MissingCount" type="u" access="read" />
+    <property name="OrphanedCount" type="u" access="read" />
+    <property name="ReviewCount" type="u" access="read" />
+    <property name="RestartNeeded" type="b" access="read" />
+    <method name="GetRecentRepairs">
+      <arg name="cursor" type="s" direction="in" />
+      <arg name="limit" type="u" direction="in" />
+      <arg name="items" type="a(sssx)" direction="out" />
+      <arg name="next_cursor" type="s" direction="out" />
+    </method>
+  </interface>
+</node>

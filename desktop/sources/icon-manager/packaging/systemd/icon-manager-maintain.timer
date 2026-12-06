@@ -1,0 +1,12 @@
+[Unit]
+Description=Periodic icon override maintenance (also recovers missed filesystem events)
+Documentation=https://github.com/spencernorton/norvi-os/tree/main/desktop/sources/icon-manager
+
+[Timer]
+OnStartupSec=1min
+OnCalendar=*:0/5
+Persistent=true
+Unit=icon-manager-maintain.service
+
+[Install]
+WantedBy=timers.target

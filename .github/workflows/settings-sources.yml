@@ -1,0 +1,52 @@
+name: Build desktop Settings sources
+on:
+  pull_request:
+    paths:
+      - desktop/sources/**
+      - .github/workflows/settings-sources.yml
+  push:
+    branches: [main]
+    paths:
+      - desktop/sources/**
+      - .github/workflows/settings-sources.yml
+permissions:
+  contents: read
+jobs:
+  debian:
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [gnome-control-center, desktop-icons, icon-manager]
+    runs-on: ubuntu-24.04
+    container: ubuntu:26.04@sha256:da6fc2be547864451aa253836dd926da33623312df4a9a243e35dc877c378a78
+    timeout-minutes: 45
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      COMPONENT: ${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Install build dependencies
+        shell: bash
+        run: |
+          sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
+          apt-get update -qq
+          apt-get install -y --no-install-recommends build-essential dpkg-dev debhelper dh-python python3 curl ca-certificates
+          case "$COMPONENT" in
+            gnome-control-center) apt-get build-dep -y --no-install-recommends gnome-control-center ;;
+            desktop-icons) apt-get build-dep -y --no-install-recommends gnome-shell-ubuntu-extensions ;;
+          esac
+      - name: Build from distributable source
+        shell: bash
+        working-directory: desktop/sources
+        run: |
+          set -euo pipefail
+          if [ "$COMPONENT" = icon-manager ]; then
+            mkdir -p /tmp/producer
+            cp -a icon-manager /tmp/producer/icon-manager
+            (cd /tmp/producer && dpkg-source -b icon-manager)
+          else
+            "./$COMPONENT/source.sh" /tmp/producer /tmp/ubuntu-sources
+          fi
+          dpkg-source --no-check -x /tmp/producer/*.dsc /tmp/rebuild
+          cd /tmp/rebuild
+          dpkg-buildpackage -us -uc -b

@@ -1,0 +1,22 @@
+{
+  "distribution": "Ubuntu 26.04",
+  "source_package": "gnome-control-center",
+  "source_version": "1:50.3-0ubuntu0.2",
+  "base_url": "https://archive.ubuntu.com/ubuntu/pool/main/g/gnome-control-center/",
+  "files": [
+    {
+      "name": "gnome-control-center_50.3-0ubuntu0.2.dsc",
+      "sha256": "5492fede7a7499080ef0b7f375c32c24894bad43504199229a1a68d564ab5562"
+    },
+    {
+      "name": "gnome-control-center_50.3.orig.tar.xz",
+      "sha256": "06eebb0fd3056c4d8d78bbd3754c96108f381d70b760da423c5024946944287c",
+      "size": 7106028
+    },
+    {
+      "name": "gnome-control-center_50.3-0ubuntu0.2.debian.tar.xz",
+      "sha256": "1a3f03ee31cad2a2652727919ce50ef41a3a71278ae565051444e765ea38150b",
+      "size": 115480
+    }
+  ]
+}

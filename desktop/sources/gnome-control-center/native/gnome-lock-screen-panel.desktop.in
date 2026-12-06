@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Lock Screen
+Comment=Customize lock screen wallpapers, blur, clock, weather, and lock behavior
+Exec=gnome-control-center lock-screen
+Icon=org.gnome.Settings-lock-screen-symbolic
+Terminal=false
+Type=Application
+NoDisplay=true
+StartupNotify=true
+Categories=GNOME;GTK;Settings;DesktopSettings;X-GNOME-Settings-Panel;X-GNOME-PersonalizationSettings;
+OnlyShowIn=GNOME;
+Keywords=Lock;Lock Screen;Screen Lock;Wallpaper;Blur;Dim;Clock;Date;Weather;Atmosphere;Suspend;Notifications;Screensaver;

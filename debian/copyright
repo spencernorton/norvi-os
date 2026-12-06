@@ -6,6 +6,47 @@ Files: *
 Copyright: 2026 Spencer Norton
 License: GPL-3.0-or-later
 
+Files: desktop/sources/gnome-control-center/*
+Copyright: 2026 Spencer Norton
+License: GPL-2+
+ See /usr/share/common-licenses/GPL-2 for the full license text.
+
+Files: desktop/sources/icon-manager/*
+Copyright: 2026 Spencer Norton
+License: Expat
+ See desktop/sources/icon-manager/LICENSE for the full license text.
+
+Files: desktop/sources/icon-manager/packaging/gnome-shell/*/extension.js
+Copyright: 2026 Spencer Norton
+License: GPL-2+
+ See /usr/share/common-licenses/GPL-2 for the full license text.
+
+Files: desktop/sources/desktop-icons/edit-icon.patch
+Copyright: 2021 Sergio Costas
+           2026 Spencer Norton
+License: GPL-3
+ See /usr/share/common-licenses/GPL-3 for the full license text.
+
+Files: desktop/sources/gnome-control-center/COPYING
+       desktop/sources/icon-manager/COPYING.shell
+Copyright: 1989, 1991 Free Software Foundation, Inc.
+License: verbatim-license-text
+
+Files: desktop/sources/desktop-icons/COPYING
+Copyright: 2007 Free Software Foundation, Inc.
+License: verbatim-license-text
+
+Files: desktop/sources/desktop-icons/upstream-copyright
+Copyright: Ubuntu Developers and the component authors identified in this file
+License: upstream-notices
+ This is Ubuntu's machine-readable copyright and licensing record for
+ gnome-shell-ubuntu-extensions. It retains the upstream authors and the
+ separate licenses for each component, including the DING source.
+
+License: verbatim-license-text
+ Everyone is permitted to copy and distribute verbatim copies of this
+ license document, but changing it is not allowed.
+
 Files:
  assets/norvitech-logo-*.svg
  assets/norvitech-logo-*-380.png
