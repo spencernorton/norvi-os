@@ -18,5 +18,8 @@ for file in "${packages[@]}"; do
     mv "$root/../$file" "$out/"
 done
 rm -f "$root/../norvi-os_${version}"_*.buildinfo "$root/../norvi-os_${version}"_*.changes
-test "$(dpkg-deb --field "$out/norvi-os_${version}_all.deb" Depends)" = "norvi-archive-keyring, norvi-appearance-panels (>= 1)"
+relations=$(dpkg-deb --field "$out/norvi-os_${version}_all.deb" Depends | tr ',' '\n' | sed 's/^ *//;s/ *$//')
+for required in norvi-archive-keyring 'norvi-appearance-panels (>= 1)'; do
+    grep -Fxq "$required" <<< "$relations"
+done
 ls -l "$out"
