@@ -4,11 +4,15 @@
 # the surrounding VM route separately tests every recommended desktop component.
 set -euo pipefail
 base=/tmp/accept/piuparts-base
-debootstrap --variant=minbase --include=ca-certificates,curl,gnupg \
+# minbase creates /etc/localtime even without the zone data it references.
+# Keep tzdata in the baseline so installing and purging Settings dependencies
+# preserves the same functioning system clock configuration.
+debootstrap --variant=minbase --include=ca-certificates,curl,gnupg,tzdata \
     --keyring=/usr/share/keyrings/ubuntu-archive-keyring.gpg \
     resolute "$base" https://archive.ubuntu.com/ubuntu > evidence/debootstrap.log 2>&1 || {
     cat evidence/debootstrap.log; exit 1;
 }
+chroot "$base" test -e /etc/localtime
 # /tmp may be nodev. Bootstrap needs real /dev/null and /dev/urandom before
 # piuparts creates its own chroot and device bind mounts.
 mount --bind /dev "$base/dev"

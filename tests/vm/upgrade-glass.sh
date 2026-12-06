@@ -54,9 +54,19 @@ LC_ALL=C apt -s upgrade > evidence/default-upgrade.txt 2>&1
 grep -Eq '^Inst norvi-os(:[a-z0-9-]+)? ' evidence/default-upgrade.txt
 grep -Eq '^Inst norvi-window-glass(:amd64)? ' evidence/default-upgrade.txt
 
-# Apply the desktop upgrade selected above with all its signed dependency sources.
-# Targeting the installed metapackage avoids upgrading unrelated guest services.
-apt-get -y --no-remove --install-recommends --only-upgrade install norvi-os
+# Apply the installed desktop packages from the ordinary upgrade plan. Updating
+# only the metapackage can leave an already installed recommendation at its old
+# version. Keep unrelated guest services running during the desktop checks.
+upgrades=(norvi-os)
+for file in "$repo"/*.deb; do
+    package=$(dpkg-deb -f "$file" Package)
+    if [ "$package" != norvi-os ] &&
+       [ "$(dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null || true)" = installed ] &&
+       awk -v package="$package" '$1 == "Inst" && ($2 == package || index($2, package ":") == 1) { found = 1 } END { exit !found }' evidence/default-upgrade.txt; then
+        upgrades+=("$package")
+    fi
+done
+apt-get -y --no-remove --install-recommends --only-upgrade install "${upgrades[@]}"
 test "$(dpkg-query -W -f='${db:Status-Status}' gnome-rounded-blur)" = installed
 dpkg --compare-versions "$(dpkg-query -W -f='${Version}' gnome-rounded-blur)" ge 2.0.0
 dpkg --compare-versions "$(dpkg-query -W -f='${Version}' gnome-shell-extension-workspace-bar)" ge 1.0.4
