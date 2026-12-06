@@ -1,0 +1,74 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kleos-icon-manager"
+version = "2.0.0rc5"
+description = "Custom application icons for the GNOME Settings Icons panel"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{name = "Spencer Norton"}]
+dependencies = ["Pillow>=10"]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Environment :: Console",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Topic :: Desktop Environment :: Gnome",
+]
+
+[project.optional-dependencies]
+dev = [
+  "dbus-next>=0.2.3",
+  "mypy>=1.10",
+  "pytest>=8",
+  "ruff>=0.6",
+  "types-Pillow>=10",
+]
+
+[project.scripts]
+icon-manager = "icon_manager.main:main"
+
+[project.urls]
+Repository = "https://github.com/spencernorton/norvi-os/tree/main/desktop/sources/icon-manager"
+Issues = "https://github.com/spencernorton/norvi-os/issues"
+
+[tool.setuptools.packages.find]
+include = ["icon_manager*"]
+
+[tool.setuptools.package-data]
+icon_manager = ["interfaces/*.xml"]
+
+[tool.pytest.ini_options]
+addopts = "--strict-config --strict-markers"
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.mypy]
+python_version = "3.11"
+check_untyped_defs = true
+disallow_any_generics = true
+no_implicit_optional = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+exclude = ["^icon_manager/ui\\.py$"]
+
+[[tool.mypy.overrides]]
+module = ["PIL.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["gi", "gi.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["icon_manager.ui"]
+ignore_errors = true

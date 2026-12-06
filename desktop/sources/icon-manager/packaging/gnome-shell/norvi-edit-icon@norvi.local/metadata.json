@@ -1,0 +1,9 @@
+{
+  "uuid": "norvi-edit-icon@norvi.local",
+  "name": "Edit Icon",
+  "description": "Open the selected application in Settings → Icons.",
+  "shell-version": [
+    "50"
+  ],
+  "version": 2
+}

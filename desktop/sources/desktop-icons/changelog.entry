@@ -1,0 +1,5 @@
+gnome-shell-ubuntu-extensions (50.26.04.8ubuntu+norvi1) resolute; urgency=medium
+
+  * Open the native Icons panel for a selected, registered application launcher.
+
+ -- NorviTech <apt@globalentry.systems>  Sat, 05 Dec 2026 22:00:00 +0000

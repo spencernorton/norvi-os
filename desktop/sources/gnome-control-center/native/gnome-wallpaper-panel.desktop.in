@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Wallpaper
+Comment=Choose wallpapers and manage rotation across your displays
+Exec=gnome-control-center wallpaper
+Icon=org.gnome.Settings-wallpaper-symbolic
+Terminal=false
+Type=Application
+NoDisplay=true
+StartupNotify=true
+Categories=GNOME;GTK;Settings;DesktopSettings;X-GNOME-Settings-Panel;X-GNOME-PersonalizationSettings;
+OnlyShowIn=GNOME;
+Keywords=Wallpaper;Wallpaper Suite;Suite;Background;Pictures;Monitors;Displays;Rotation;Pin;

@@ -259,6 +259,8 @@ the VM evidence with each run.
 
 ## Licence
 
+Desktop package sources have their own copyright and license notices. See [NOTICE](NOTICE) and [the package sources](desktop/sources/README.md).
+
 [GPL-3.0-or-later](LICENSE) © Spencer Norton
 
 The NorviTech artwork — the logo files under `assets/` and `gdm/`, and

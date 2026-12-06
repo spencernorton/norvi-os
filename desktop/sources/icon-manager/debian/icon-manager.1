@@ -1,0 +1,72 @@
+.TH ICON-MANAGER 1 "December 2026" "icon-manager 2.0.0" "User Commands"
+.SH NAME
+icon-manager \- custom application icons behind the GNOME Settings Icons panel
+.SH SYNOPSIS
+.B icon-manager
+.RB [ open
+.RI [ DESKTOP-ID ]]
+.br
+.B icon-manager
+.I command
+.RB [ \-\-json ]
+.RI [ arguments ]
+.SH DESCRIPTION
+Icon Manager replaces and repairs application icons, including
+browser-installed web apps, with transactional launcher edits that preserve
+everything except the icon. It has no window of its own: the Icons panel in
+GNOME Settings is its interface. Run without a command, or with
+.BR open ,
+it opens that panel, optionally with
+.I DESKTOP-ID
+(for example
+.BR org.gnome.Calculator.desktop )
+selected.
+.PP
+Every other command is headless and suitable for scripts and support bundles.
+.SH COMMANDS
+.TP
+.B serve
+Run the tech.norvi.IconManager1 session service. The session bus starts it on
+demand through
+.BR icon-manager-settings.service ;
+it is not normally run by hand.
+.TP
+.B doctor
+Report state and launcher health. Exits non-zero unless every override is
+active.
+.TP
+.B maintain \fR[\fB\-\-dry\-run\fR] [\fB\-\-notify\-review\fR]
+Repair drifted and missing overrides and take unedited upstream launcher
+updates; report everything else for review in Settings.
+.TP
+.B status
+Show the last maintenance pass and the health of the automation units.
+.TP
+.B backup export\fR|\fBpreview\fR|\fBimport \fIPATH
+Export, preview or import a portable icon backup.
+.TP
+.B history list\fR|\fBrestore \fR[\fIDESKTOP-ID\fR [\fISHA256\fR]]
+List or reapply previous custom icons.
+.TP
+.B artwork search\fR|\fBlibrary\fR|\fBfavorite\fR|\fBunfavorite\fR|\fBapply
+Browse installed theme icons and the reusable artwork library.
+.TP
+.B sets list\fR|\fBsave\fR|\fBpreview\fR|\fBapply\fR|\fBdelete\fR|\fBpreview\-restore\fR|\fBrestore
+Manage saved icon sets and safe bulk restore.
+.TP
+.B identity \fR[\fIDESKTOP-ID\fR]
+Show packaging identity diagnostics (native, Flatpak, Snap, web app).
+.SH FILES
+.TP
+.I $XDG_DATA_HOME/icon-manager/
+State, managed icons, history and the last maintenance report.
+.TP
+.I /usr/lib/systemd/user/icon-manager-maintain.{path,timer,service}
+Repair after launcher changes and every five minutes.
+.TP
+.I /usr/lib/icon-manager/migrate-user-install
+Hands an Icon Manager 1.x user installation over to this package, keeping
+icons and state.
+.SH SEE ALSO
+.BR gnome-control-center (1),
+.BR systemctl (1)

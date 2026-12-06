@@ -1,0 +1,9 @@
+#!/usr/bin/python3 -I
+"""Packaged entry point: the modules live privately in /usr/lib/icon-manager."""
+import sys
+
+sys.path.insert(0, "/usr/lib/icon-manager")
+
+from icon_manager.main import main  # noqa: E402
+
+raise SystemExit(main())

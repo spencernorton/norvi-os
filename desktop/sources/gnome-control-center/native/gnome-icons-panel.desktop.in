@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Icons
+Comment=Customize application icons and manage artwork, sets and backups
+Exec=gnome-control-center icons
+Icon=org.gnome.Settings-icons-symbolic
+Terminal=false
+Type=Application
+NoDisplay=true
+StartupNotify=true
+Categories=GNOME;GTK;Settings;DesktopSettings;X-GNOME-Settings-Panel;X-GNOME-PersonalizationSettings;
+OnlyShowIn=GNOME;
+Keywords=Icons;Icon Manager;Manager;Applications;Artwork;Overrides;Sets;History;Backups;Restore;

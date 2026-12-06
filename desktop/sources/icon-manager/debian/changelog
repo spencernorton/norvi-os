@@ -1,0 +1,38 @@
+icon-manager (2.0.0~rc5) UNRELEASED; urgency=medium
+
+  * Include the license text for the Shell extension in the source release
+    with its original attribution.
+
+ -- NorviTech <apt@globalentry.systems>  Sun, 06 Dec 2026 02:10:00 +0000
+
+icon-manager (2.0.0~rc4) UNRELEASED; urgency=medium
+
+  * Point service documentation to its public source and identify the Shell
+    action's license in the package copyright file.
+
+ -- NorviTech <apt@globalentry.systems>  Sun, 06 Dec 2026 02:00:00 +0000
+
+icon-manager (2.0.0~rc3) UNRELEASED; urgency=medium
+
+  * Reject an artwork page if its theme catalog changed during discovery.
+
+ -- NorviTech <apt@globalentry.systems>  Sat, 05 Dec 2026 23:00:00 +0000
+
+icon-manager (2.0.0~rc2) UNRELEASED; urgency=medium
+
+  * Link the Settings service to the NorviOS product page.
+  * Avoid redundant launcher discovery and defer optional artwork work.
+
+ -- NorviTech <apt@globalentry.systems>  Sat, 05 Dec 2026 22:00:00 +0000
+
+icon-manager (2.0.0~rc1) UNRELEASED; urgency=medium
+
+  * Retire the standalone window: the GNOME Settings Icons panel is the
+    interface, served on demand by the tech.norvi.IconManager1 service.
+  * Package the service, maintenance units and command-line tools for the
+    system; the package manager replaces the exact-tag self-updater and the
+    per-user installer.
+  * Add /usr/lib/icon-manager/migrate-user-install to hand an existing 1.x
+    user installation over to the package with its icons and state intact.
+
+ -- NorviTech <apt@globalentry.systems>  Thu, 03 Dec 2026 12:00:00 +0000

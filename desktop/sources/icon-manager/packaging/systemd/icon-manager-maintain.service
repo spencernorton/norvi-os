@@ -1,0 +1,10 @@
+[Unit]
+Description=Repair managed icon overrides after launcher changes
+Documentation=https://github.com/spencernorton/norvi-os/tree/main/desktop/sources/icon-manager
+
+[Service]
+Type=oneshot
+# maintain repairs the provably safe subset itself, notifies only when a
+# human decision is newly needed, and exits non-zero in that case; the
+# journal keeps its text report and maintain-last.json the structured one.
+ExecStart=/usr/bin/icon-manager maintain --notify-review
