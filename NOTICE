@@ -9,7 +9,7 @@ https://github.com/spencercnorton/norvi-os. Not a fork.
 Scope of the GPL
 ----------------
 LICENSE (GPL-3.0-or-later) covers every repository-authored file except the
-brand artwork named below. That includes install.sh, uninstall.sh, desktop/,
+brand artwork named below and the desktop/sources components. That includes install.sh, uninstall.sh, the other desktop/ files,
 docs/, README.md and plymouth/norvitech.plymouth.
 LICENSE itself is the verbatim GNU GPL text, copyright the Free Software
 Foundation and distributed under its own notice; it is not licensed under
@@ -17,7 +17,13 @@ GPL-3.0-or-later.
 
 Third-party runtime input
 -------------------------
-This repository vendors no third-party source or artwork. At installation time,
+The package sources under desktop/sources carry their own licenses. The native
+Settings sources use GPL-2.0-or-later. Icon Manager uses MIT, with its Shell
+action under GPL-2.0-or-later. The desktop icon menu patch follows the Ubuntu
+source file it modifies. Copyright and redistribution notices are included in
+each component. The build scripts fetch the referenced Ubuntu source archives.
+
+At installation time,
 install.sh copies the animation files already installed by Ubuntu's
 plymouth-theme-spinner package from /usr/share/plymouth/themes/spinner into the
 locally assembled NorviTech theme so Plymouth can include them in the initramfs.

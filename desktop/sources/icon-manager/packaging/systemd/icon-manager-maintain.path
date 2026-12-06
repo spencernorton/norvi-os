@@ -1,0 +1,22 @@
+[Unit]
+Description=Watch launcher directories for application and package updates
+Documentation=https://github.com/spencernorton/norvi-os/tree/main/desktop/sources/icon-manager
+
+[Path]
+# The launcher roots GNOME reads on Ubuntu, for the user and the system.
+# systemd watches an absent path through its nearest existing parent, so a
+# root created later (a first Flatpak or Snap install) is still noticed.
+# icon-manager-maintain.timer catches anything outside these roots.
+PathChanged=%h/.local/share/applications
+PathChanged=%h/.local/share/dbus-1/services
+PathChanged=%h/.local/share/flatpak/exports/share/applications
+PathChanged=/usr/local/share/applications
+PathChanged=/usr/share/applications
+PathChanged=/usr/share/gnome/applications
+PathChanged=/usr/share/ubuntu/applications
+PathChanged=/var/lib/flatpak/exports/share/applications
+PathChanged=/var/lib/snapd/desktop/applications
+Unit=icon-manager-maintain.service
+
+[Install]
+WantedBy=default.target

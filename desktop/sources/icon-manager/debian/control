@@ -1,0 +1,33 @@
+Source: icon-manager
+Section: gnome
+Priority: optional
+Maintainer: NorviTech <apt@globalentry.systems>
+Build-Depends: debhelper-compat (= 13),
+               dh-python,
+               python3
+Standards-Version: 4.7.0
+Homepage: https://norvitech.com/norvi-os/
+Rules-Requires-Root: no
+
+Package: icon-manager
+Architecture: all
+Depends: ${misc:Depends},
+         ${python3:Depends},
+         python3 (>= 3.11),
+         gir1.2-gdkpixbuf-2.0,
+         gir1.2-glib-2.0,
+         librsvg2-bin,
+         python3-gi,
+         python3-pil
+Recommends: desktop-file-utils,
+            libnotify-bin
+Description: custom application icons for the GNOME Settings Icons panel
+ Icon Manager safely replaces and repairs application icons, including
+ browser-installed web apps. Every change is transactional, preserves the
+ rest of the launcher, and can be undone from the icon's history.
+ .
+ It has no window of its own. The Icons panel in GNOME Settings is its
+ interface, served on demand by the tech.norvi.IconManager1 session
+ service. Systemd user units repair overrides when applications or packages
+ rewrite their launchers, and the icon-manager command provides headless
+ diagnostics, backups, saved sets and scripted changes.

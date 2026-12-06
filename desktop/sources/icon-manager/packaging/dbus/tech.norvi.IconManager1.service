@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=tech.norvi.IconManager1
+Exec=/usr/bin/icon-manager serve
+SystemdService=icon-manager-settings.service

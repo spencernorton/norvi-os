@@ -1,0 +1,10 @@
+icon_manager/*.py                               usr/lib/icon-manager/icon_manager/
+icon_manager/interfaces/*.xml                   usr/lib/icon-manager/icon_manager/interfaces/
+scripts/migrate-user-install                    usr/lib/icon-manager/
+packaging/bin/icon-manager                      usr/bin/
+packaging/dbus/tech.norvi.IconManager1.service  usr/share/dbus-1/services/
+packaging/systemd/icon-manager-maintain.path    usr/lib/systemd/user/
+packaging/systemd/icon-manager-maintain.service usr/lib/systemd/user/
+packaging/systemd/icon-manager-maintain.timer   usr/lib/systemd/user/
+packaging/systemd/icon-manager-settings.service usr/lib/systemd/user/
+packaging/gnome-shell/norvi-edit-icon@norvi.local usr/share/gnome-shell/extensions/

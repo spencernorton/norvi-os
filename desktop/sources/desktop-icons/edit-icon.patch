@@ -1,0 +1,41 @@
+--- a/subprojects/desktop-icons-ng/app/fileItemMenu.js
++++ b/subprojects/desktop-icons-ng/app/fileItemMenu.js
+@@ -20,6 +20,7 @@
+ const Gdk = imports.gi.Gdk;
+ const Gtk = imports.gi.Gtk;
+ const Gio = imports.gi.Gio;
++const GioUnix = imports.gi.GioUnix;
+
+ const TemplatesScriptsManager = imports.templatesScriptsManager;
+ const DesktopIconsUtil = imports.desktopIconsUtil;
+@@ -140,6 +141,18 @@
+                 selectedItemsNum > 1 ? _('Open All...') : _('Open'),
+                 this._doMultiOpen.bind(this)
+             );
++        }
++
++        if (selectedItemsNum === 1 && fileItem.isValidDesktopFile) {
++            const id = fileItem.file.get_basename();
++            if (id?.endsWith('.desktop') && !id.startsWith('-') &&
++                GioUnix.DesktopAppInfo.new(id) &&
++                GioUnix.DesktopAppInfo.new('gnome-icons-panel.desktop') &&
++                GLib.find_program_in_path('icon-manager')) {
++                this._addElementToMenu(_('Edit Icon'), () => {
++                    DesktopIconsUtil.trySpawn(null, ['icon-manager', 'open', id]);
++                });
++            }
+         }
+
+         this._menuSignals.connectSignal(this._menu, 'selection-done', () => {
+--- a/debian/control
++++ b/debian/control
+@@ -52,7 +52,8 @@
+           gnome-shell-extension-ubuntu-tiling-assistant,
+           gnome-shell-extension-ubuntu-dock,
+           gnome-shell-common (<< 50~beta-0ubuntu1~),
+-Provides: gnome-shell-extension-appindicator,
++Provides: norvi-desktop-icon-menu (= 1),
++          gnome-shell-extension-appindicator,
+           gnome-shell-extension-desktop-icons-ng,
+           gnome-shell-extension-ubuntu-tiling-assistant,
+           gnome-shell-extension-ubuntu-dock,

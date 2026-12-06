@@ -5,6 +5,7 @@ All notable changes to NorviOS are documented here.
 ## Unreleased
 
 - Install the native Appearance and Icons panels when the configured archive provides them.
+- Publish the rebuildable native Settings, desktop icon menu and icon service sources.
 
 ## 1.5.0 — 2026-11-26
 

@@ -1,0 +1,12 @@
+[Unit]
+Description=Icon Manager session service for the Settings Icons panel
+Documentation=https://github.com/spencernorton/norvi-os/tree/main/desktop/sources/icon-manager
+
+[Service]
+Type=dbus
+BusName=tech.norvi.IconManager1
+ExecStart=/usr/bin/icon-manager serve
+Restart=on-failure
+UMask=0077
+NoNewPrivileges=yes
+TimeoutStopSec=30s
