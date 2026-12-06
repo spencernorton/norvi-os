@@ -17,6 +17,17 @@ install -d "$base/usr/share/keyrings" "$base/etc/apt/apt.conf.d" "$base/etc/apt/
 cp /etc/apt/apt.conf.d/99acceptance-proxy "$base/etc/apt/apt.conf.d/"
 cp /etc/apt/sources.list.d/norvi-candidate.sources "$base/etc/apt/sources.list.d/"
 cp /etc/hosts "$base/etc/hosts"
+# This clean lifecycle chroot qualifies the pending desktop at its eventual
+# stable priority. Ubuntu also ships Settings and Desktop Icons under the same
+# package names. Preserve normal priority for all unrelated guest packages.
+if dpkg-deb -f candidate.deb Depends | grep -Fq norvi-appearance-panels; then
+    install -d "$base/etc/apt/preferences.d"
+    cat > "$base/etc/apt/preferences.d/norvi-appearance-qualification" <<'PREF'
+Package: gnome-control-center gnome-control-center-data gnome-shell-ubuntu-extensions icon-manager wallpaper-suite wallpaper-suite-settings-manager
+Pin: release n=resolute-candidate
+Pin-Priority: 500
+PREF
+fi
 if [ -d archive ]; then
     # The same isolated signing/TLS fixture as the outer guest. Preserve its
     # key through dpkg without relaxing signature or certificate checks.
