@@ -78,10 +78,15 @@ bash source/tests/vm/install-candidate.sh ./candidate.deb
 test "$(dpkg-query -W -f='${Version}' norvi-os)" = "$(dpkg-deb -f candidate.deb Version)"
 dpkg --audit > evidence/dpkg-audit.txt
 test ! -s evidence/dpkg-audit.txt
-recommends=$(dpkg-query -W -f='${Recommends}' norvi-os | tr ',' '\n' | awk '{print $1}')
-# Debian validates these package-name fields; splitting the list is intentional.
-# shellcheck disable=SC2086
-dpkg --verify norvi-os $recommends > evidence/dpkg-verify.txt
+# dpkg verifies real package names; APT has already resolved the versioned
+# desktop-menu capability to Ubuntu's combined extension package.
+mapfile -t recommends < <(dpkg-query -W -f='${Recommends}' norvi-os |
+    tr ',' '\n' | awk '{print $1 == "norvi-desktop-icon-menu" ? "gnome-shell-ubuntu-extensions" : $1}')
+dpkg --verify norvi-os gnome-control-center gnome-control-center-data \
+    wallpaper-suite-settings-manager icon-manager "${recommends[@]}" > evidence/dpkg-verify.txt
+for panel in gnome-wallpaper-panel.desktop gnome-icons-panel.desktop; do
+    test -r "/usr/share/applications/$panel"
+done
 test ! -s evidence/dpkg-verify.txt
 systemctl start gdm3
 systemctl is-active --quiet gdm3
