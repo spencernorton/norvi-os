@@ -41,4 +41,9 @@ install_data('lighting/tech.norvi.AccentLighting1.service',
   install_dir: get_option('datadir') / 'dbus-1/services',
 )
 install_data('lighting/norvi-accent-rgb.service', install_dir: '/usr/lib/systemd/user')
-install_data('lighting/norvi-accent-rgb.desktop', install_dir: '/etc/xdg/autostart')
+install_data('lighting/norvi-accent-rgb.desktop', install_dir: get_option('datadir') / 'gnome-control-center')
+# Uninstalling or downgrading the panel should remove this login entry.
+install_symlink('norvi-accent-rgb.desktop',
+  pointing_to: '/usr/share/gnome-control-center/norvi-accent-rgb.desktop',
+  install_dir: '/etc/xdg/autostart',
+)
