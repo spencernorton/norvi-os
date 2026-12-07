@@ -84,6 +84,49 @@ Keep the reversal record and the saved pre-install stylesheets. They tell the
 uninstaller what was yours before installation. Do not delete them as cache.
 The installers themselves do not access the network.
 
+## Hardware accent lighting
+
+The optional user service follows **Settings → Appearance → Accent**. It
+applies the desktop's color in Static mode when you sign in, when the accent
+changes and when the system wakes. OpenRGB runs for each update and then exits.
+
+Use `openrgb` and `python3-gi` with the account's existing device permissions.
+Prepare an OpenRGB configuration in the directory below with the detectors
+and zone sizes for your lighting. Run
+`openrgb --noautoconnect --config "$rgb_config/openrgb" --list-devices` to see
+controller names. Use `--list-detailed` when available to see zones and check
+for Static mode. A cooler wired to the motherboard uses the matching
+controller. Select complete device names. A name can match several identical
+DIMMs. Each selected controller's configured LEDs follow the accent.
+
+```sh
+rgb_config="${XDG_CONFIG_HOME:-$HOME/.config}/norvi-accent-rgb"
+install -d -m 700 "$rgb_config/openrgb"
+# Put the lighting configuration in "$rgb_config/openrgb".
+# Replace the example device name with the name reported by OpenRGB.
+cat > "$rgb_config/targets.json" <<'EOF'
+{"devices": ["Example RGB memory"]}
+EOF
+install -Dm644 desktop/accent-rgb/sync.py "$HOME/.local/libexec/norvi-accent-rgb"
+install -Dm644 desktop/accent-rgb/norvi-accent-rgb.service \
+  "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/norvi-accent-rgb.service"
+systemctl --user daemon-reload
+systemctl --user enable --now norvi-accent-rgb.service
+```
+
+Add an `openrgb` field to `targets.json` to select a specific executable.
+Use `journalctl --user -u norvi-accent-rgb.service` to see which controllers
+received updates. The controllers retain their current lighting after syncing
+stops. To remove the service while keeping your lighting configuration,
+run these commands.
+
+```sh
+systemctl --user disable --now norvi-accent-rgb.service
+rm -- "$HOME/.local/libexec/norvi-accent-rgb" \
+  "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/norvi-accent-rgb.service"
+systemctl --user daemon-reload
+```
+
 ## Rollback and upgrades
 
 ```bash

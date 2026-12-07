@@ -5,6 +5,7 @@ All notable changes to NorviOS are documented here.
 ## Unreleased
 
 - Publish the rebuildable native Settings, desktop icon menu and icon service sources.
+- Add optional hardware lighting that follows the desktop accent on supported OpenRGB devices.
 
 ## 1.5.0 — 2026-11-26
 
