@@ -71,6 +71,10 @@ device_type (const char *kind)
     return _("Motherboard");
   if (g_ascii_strcasecmp (kind, "Cooler") == 0)
     return _("Cooler");
+  if (g_ascii_strcasecmp (kind, "Keyboard") == 0)
+    return _("Keyboard");
+  if (g_ascii_strcasecmp (kind, "Mouse") == 0)
+    return _("Mouse");
   return NULL;
 }
 
@@ -100,7 +104,7 @@ state_description (gboolean available,
                    const char *status)
 {
   if (!available)
-    return _("Install OpenRGB to find compatible lighting.");
+    return _("Install a lighting driver such as OpenRGB or ckb-next.");
   if (g_str_equal (status, "no-devices"))
     return _("No compatible lighting found.");
   if (g_str_equal (status, "scan-failed"))

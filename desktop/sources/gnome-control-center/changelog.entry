@@ -1,6 +1,7 @@
 gnome-control-center (1:50.3-0ubuntu0.2+norvi0.26) resolute; urgency=medium
 
-  * Add Hardware Lighting to Appearance with accent sync and OpenRGB device selection.
+  * Add Hardware Lighting to Appearance with accent sync, brightness and device selection.
+  * Discover OpenRGB controllers and ckb-next peripherals from the same scan.
 
  -- NorviTech <12041021+NorviTechGH@users.noreply.github.com>  Mon, 07 Dec 2026 12:00:00 +0000
 

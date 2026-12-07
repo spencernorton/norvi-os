@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Follow the desktop accent and control selected OpenRGB lighting."""
+"""Follow the desktop accent and control selected hardware lighting."""
 
 import json
 import logging
 import os
 import re
+import shlex
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
 import threading
+from dataclasses import dataclass
 from pathlib import Path
 
 import gi
@@ -28,6 +31,17 @@ SERVICE = "tech.norvi.AccentLighting1"
 PATH = "/tech/norvi/AccentLighting1"
 STATE = "(ububba(ssub)s)"
 LOG = logging.getLogger("norvi-accent-rgb")
+CKB_ROOT = Path("/dev/input")
+CKB_NEXT = "ckb-next"
+STATIC = "Static"
+DIRECT = "Direct"
+
+
+@dataclass(frozen=True)
+class Controller:
+    kind: str
+    count: int
+    route: str
 
 STATE_ARGS = ("u", "b", "u", "b", "b", "a(ssub)", "s")
 OUT = "".join(f'<arg type="{kind}" direction="out"/>' for kind in STATE_ARGS)
@@ -79,7 +93,13 @@ def load_preferences(config):
         raise ValueError("Lighting preferences must be a JSON object")
     devices = preferences.setdefault("devices", [])
     if not isinstance(devices, list) or not all(map(valid_name, devices)):
-        raise ValueError("Lighting devices must use OpenRGB controller names")
+        raise ValueError("Lighting devices must use controller names")
+    routes = preferences.get("routes", {})
+    if not isinstance(routes, dict) or any(
+        not valid_name(name) or route not in (STATIC, DIRECT, CKB_NEXT)
+        for name, route in routes.items()
+    ):
+        raise ValueError("Invalid lighting device routes")
     # Prior versions only ran after an explicit setup with a device list.
     enabled = preferences.setdefault("enabled", bool(devices))
     brightness = preferences.setdefault("brightness", 100)
@@ -121,7 +141,54 @@ def openrgb_check(result):
         raise RuntimeError(result.stdout.strip() or f"OpenRGB exited {result.returncode}")
 
 
-def parse_devices(output):
+def model_key(name):
+    name = re.sub(r"\b(mechanical|gaming|keyboard|mouse)\b", "", name.casefold())
+    return "".join(character for character in name if character.isalnum())
+
+
+def ckb_devices(root):
+    devices = {}
+    for node in root.glob("ckb*"):
+        if not re.fullmatch(r"ckb[1-9][0-9]*", node.name):
+            continue
+        try:
+            name = (node / "model").read_text(encoding="utf-8").strip()
+            capabilities = (node / "features").read_text(encoding="utf-8").split()
+            command = node / "cmd"
+            if (
+                valid_name(name)
+                and "rgb" in capabilities[2:]
+                and stat.S_ISFIFO(command.lstat().st_mode)
+                and os.access(command, os.W_OK)
+            ):
+                devices.setdefault(name, []).append(node)
+        except (OSError, UnicodeError):
+            continue
+    return devices
+
+
+def ckb_controllers(devices):
+    controllers = {}
+    for name, nodes in devices.items():
+        kind = next((kind for kind in ("Keyboard", "Mouse") if kind.casefold() in name.casefold()), "Peripheral")
+        controllers[name] = Controller(kind, len(nodes), CKB_NEXT)
+    return controllers
+
+
+def ckb_serials(devices):
+    serials = set()
+    for nodes in devices.values():
+        for node in nodes:
+            try:
+                serial = (node / "serial").read_text(encoding="utf-8").strip().casefold()
+            except (OSError, UnicodeError):
+                continue
+            if serial and serial.strip("0"):
+                serials.add(serial)
+    return serials
+
+
+def parse_devices(output, native_models=(), native_serials=()):
     devices = {}
     for block in re.split(r"(?m)^[0-9]+: ", output)[1:]:
         name, _, details = block.partition("\n")
@@ -129,19 +196,30 @@ def parse_devices(output):
             continue
         kind = re.search(r"(?m)^  Type:[ \t]+([^\n]+)", details)
         modes = re.search(r"(?m)^  Modes:[ \t]*(.*)", details)
-        has_static = bool(modes and re.search(r"(?i)(?:^|[\s\[])static(?:$|[\s\]])", modes[1]))
-        devices.setdefault(name.casefold(), []).append((name, kind[1].strip() if kind else "", has_static))
+        serial = re.search(r"(?m)^  Serial:[ \t]+([^\n]+)", details)
+        try:
+            offered = {mode.strip("[]").title() for mode in shlex.split(modes[1])} if modes else set()
+        except ValueError:
+            offered = set()
+        claimed = model_key(name) in native_models or bool(
+            serial and serial[1].strip().casefold() in native_serials
+        )
+        routes = set() if claimed else offered & {STATIC, DIRECT}
+        devices.setdefault(name.casefold(), []).append((name, kind[1].strip() if kind else "", routes))
     # OpenRGB matches a selector as a substring. Offer only unambiguous
     # sources, while grouping identical controllers such as paired DIMMs.
-    return {
-        matches[0][0]: (matches[0][1], len(matches))
-        for key, matches in devices.items()
-        if all(match[2] for match in matches)
-        and not any(key != other and key in other for other in devices)
-    }
+    selected = {}
+    for key, matches in devices.items():
+        if any(key != other and key in other for other in devices):
+            continue
+        common = set.intersection(*(match[2] for match in matches))
+        if common:
+            name, kind, _ = matches[0]
+            selected[name] = Controller(kind, len(matches), STATIC if STATIC in common else DIRECT)
+    return selected
 
 
-def discover_devices(executable, config):
+def discover_devices(executable, config, keyboards=None):
     config.mkdir(mode=0o700, parents=True, exist_ok=True)
     help_output = openrgb_run([executable, "--help"])
     openrgb_check(help_output)
@@ -151,17 +229,34 @@ def discover_devices(executable, config):
         timeout=20,
     )
     openrgb_check(result)
-    return parse_devices(result.stdout)
+    keyboards = keyboards or {}
+    return parse_devices(result.stdout, {model_key(name) for name in keyboards}, ckb_serials(keyboards))
 
 
-def apply_color(executable, config, devices, color):
+def scan_controllers(executable, config, ckb_root):
+    keyboards = ckb_devices(ckb_root)
+    controllers = ckb_controllers(keyboards)
+    if executable:
+        try:
+            remote = discover_devices(executable, config, keyboards)
+        except (OSError, subprocess.TimeoutExpired, RuntimeError) as error:
+            if not controllers:
+                raise
+            LOG.warning("OpenRGB scan: %s", error)
+            return controllers, False
+        else:
+            controllers = {**remote, **controllers}
+    return controllers, True
+
+
+def apply_color(executable, config, devices, color, modes=None):
     config.mkdir(mode=0o700, parents=True, exist_ok=True)
     command = [executable, "--noautoconnect", "--config", str(config), "--loglevel", "error"]
     pending = list(devices)
     while pending:
         args = command.copy()
         for name in pending:
-            args.extend(["--device", name, "--mode", "Static", "--color", color])
+            args.extend(["--device", name, "--mode", (modes or {}).get(name, STATIC), "--color", color])
         result = openrgb_run(args)
         lines = result.stdout.splitlines()
         missing = next(
@@ -179,11 +274,72 @@ def apply_color(executable, config, devices, color):
     return 0
 
 
+def scaled_color(color, brightness):
+    channels = bytes.fromhex(color)
+    return bytes(round(channel * brightness / 100) for channel in channels).hex().upper()
+
+
+def keyboard_color(color, brightness):
+    # ckb-next takes linear PWM values. Preserve the accent's proportions
+    # while using the brightest channel to set the selected brightness.
+    linear = tuple((channel / 255) ** 2.2 for channel in bytes.fromhex(color))
+    peak = max(linear)
+    if peak == 0:
+        return "000000"
+    return bytes(round(channel / peak * 255 * brightness / 100) for channel in linear).hex().upper()
+
+
+def write_keyboard(node, color):
+    fd = os.open(node / "cmd", os.O_WRONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+    try:
+        if not stat.S_ISFIFO(os.fstat(fd).st_mode):
+            raise OSError("Expected a ckb-next command pipe")
+        packet = f"active\nrgb {color}\n".encode("ascii")
+        if os.write(fd, packet) != len(packet):
+            raise OSError("Incomplete ckb-next command")
+    finally:
+        os.close(fd)
+
+
+def apply_targets(executable, config, ckb_root, routes, color, brightness):
+    keyboards = {name for name, route in routes if route == CKB_NEXT}
+    modes = {name: route for name, route in routes if route != CKB_NEXT}
+    failures = []
+    applied = 0
+    if keyboards:
+        inventory = ckb_devices(ckb_root)
+        pwm = keyboard_color(color, brightness)
+        for name in sorted(keyboards):
+            nodes = inventory.get(name, ())
+            try:
+                for node in nodes:
+                    write_keyboard(node, pwm)
+            except OSError as error:
+                failures.append(error)
+            else:
+                if nodes:
+                    applied += 1
+                    LOG.info("Sent #%s to %s via ckb-next", pwm, name)
+    if executable and modes:
+        try:
+            applied += apply_color(executable, config, tuple(modes), scaled_color(color, brightness), modes)
+        except (OSError, subprocess.TimeoutExpired, RuntimeError) as error:
+            failures.append(error)
+    if failures:
+        if applied == 0:
+            raise RuntimeError(str(failures[0]))
+        for error in failures:
+            LOG.warning("Could not update a lighting controller: %s", error)
+    return applied
+
+
 class AccentLighting:
-    def __init__(self, config):
+    def __init__(self, config, ckb_root=CKB_ROOT):
         self.config = config
         self.openrgb_config = config / "openrgb"
         self.preferences = load_preferences(config)
+        self.ckb_root = ckb_root
+        self.startup_controllers = ckb_controllers(ckb_devices(ckb_root))
         self.revision = 0
         self.discovered = None
         self.scanning = False
@@ -200,16 +356,27 @@ class AccentLighting:
     def executable(self):
         return shutil.which(self.preferences.get("openrgb", "openrgb"))
 
+    @property
+    def inventory(self):
+        return self.startup_controllers if self.discovered is None else self.discovered
+
+    @property
+    def available(self):
+        return bool(self.executable or self.inventory or (self.ckb_root / "ckb0").is_dir())
+
+    def route_for(self, name):
+        device = self.inventory.get(name)
+        return device.route if device else self.preferences.get("routes", {}).get(name, STATIC)
+
     def snapshot(self):
         selected = set(self.preferences["devices"])
-        inventory = self.discovered or {}
-        devices = [
-            (name, *inventory.get(name, ("", 0)), name in selected)
-            for name in sorted(selected | inventory.keys(), key=str.casefold)
-        ]
+        devices = []
+        for name in sorted(selected | self.inventory.keys(), key=str.casefold):
+            controller = self.inventory.get(name, Controller("", 0, STATIC))
+            devices.append((name, controller.kind, controller.count, name in selected))
         return GLib.Variant(STATE, (
             self.revision, self.preferences["enabled"], self.preferences["brightness"],
-            self.executable is not None, self.scanning, devices, self.status,
+            self.available, self.scanning, devices, self.status,
         ))
 
     def changed(self):
@@ -221,10 +388,11 @@ class AccentLighting:
         if not 10 <= brightness <= 100 or len(devices) > 128:
             raise ValueError("Invalid brightness or device count")
         devices = sorted(set(devices), key=str.casefold)
-        known = set(self.preferences["devices"]) | (self.discovered or {}).keys()
-        if not set(devices) <= known or (enabled and (not devices or not self.executable)):
+        known = set(self.preferences["devices"]) | self.inventory.keys()
+        if not set(devices) <= known or (enabled and (not devices or not self.available)):
             raise ValueError("Select an available lighting device first")
-        next_prefs = dict(self.preferences, enabled=enabled, brightness=brightness, devices=devices)
+        routes = {name: self.route_for(name) for name in devices}
+        next_prefs = dict(self.preferences, enabled=enabled, brightness=brightness, devices=devices, routes=routes)
         if next_prefs != self.preferences:
             save_preferences(self.config, next_prefs)
             self.preferences = next_prefs
@@ -239,8 +407,8 @@ class AccentLighting:
             if method == "Configure":
                 self.configure(*arguments.unpack())
             elif method == "Scan" and not self.scanning:
-                if not self.executable:
-                    raise ValueError("OpenRGB is unavailable")
+                if not self.available:
+                    raise ValueError("No lighting driver is available")
                 self.scanning = True
                 self.status = ""
                 if not self.busy:
@@ -282,19 +450,15 @@ class AccentLighting:
             self.schedule(1000)
 
     def desired(self):
-        if not (self.preferences["enabled"] and self.color and self.executable):
+        if not (self.preferences["enabled"] and self.color and self.available):
             return None
         devices = self.preferences["devices"]
         if self.discovered is not None:
-            devices = [name for name in devices if name in self.discovered]
+            devices = [name for name in devices if name in self.inventory]
         if not devices:
             return None
-        brightness = self.preferences["brightness"]
-        color = "".join(
-            f"{round(int(self.color[index:index + 2], 16) * brightness / 100):02X}"
-            for index in range(0, 6, 2)
-        )
-        return tuple(devices), color
+        routes = tuple((name, self.route_for(name)) for name in devices)
+        return routes, self.color, self.preferences["brightness"]
 
     def schedule(self, delay=180):
         if self.timer:
@@ -317,7 +481,7 @@ class AccentLighting:
         def complete(result, error):
             self.busy = False
             if error:
-                LOG.warning("OpenRGB: %s", error)
+                LOG.warning("Lighting operation failed: %s", error)
             finish(result, error)
             return GLib.SOURCE_REMOVE
 
@@ -325,15 +489,28 @@ class AccentLighting:
 
     def start_scan(self):
         executable = self.executable
-        self.run_job(lambda: discover_devices(executable, self.openrgb_config), self.scan_finished)
+        self.run_job(
+            lambda: scan_controllers(executable, self.openrgb_config, self.ckb_root),
+            self.scan_finished,
+        )
 
-    def scan_finished(self, devices, error):
+    def scan_finished(self, result, error):
         self.scanning = False
         if error:
             self.status = "scan-failed"
         else:
-            self.discovered = devices
-            self.status = "" if devices else "no-devices"
+            devices, complete = result
+            if complete:
+                self.discovered = devices
+                self.status = "" if devices else "no-devices"
+            else:
+                self.startup_controllers = devices
+                if self.discovered is not None:
+                    self.discovered = {
+                        name: device for name, device in self.discovered.items()
+                        if device.route != CKB_NEXT
+                    } | devices
+                self.status = "scan-failed"
             self.last_attempt = self.retry = None
         self.changed()
         self.schedule()
@@ -346,7 +523,7 @@ class AccentLighting:
         executable = self.executable
         self.last_attempt = attempt
         self.run_job(
-            lambda: apply_color(executable, self.openrgb_config, *attempt),
+            lambda: apply_targets(executable, self.openrgb_config, self.ckb_root, *attempt),
             lambda count, error: self.apply_finished(attempt, count, error),
         )
         return GLib.SOURCE_REMOVE
@@ -354,7 +531,8 @@ class AccentLighting:
     def apply_finished(self, attempt, count, error):
         delay = 180
         if self.desired() == attempt:
-            self.status = "apply-failed" if error else "device-unavailable" if count < len(attempt[0]) else ""
+            missing = count is not None and count < len(self.preferences["devices"])
+            self.status = "apply-failed" if error else "device-unavailable" if missing else ""
             if error and self.retry != attempt:
                 self.retry = attempt
                 self.last_attempt = None

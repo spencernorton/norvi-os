@@ -263,7 +263,7 @@ cc_application_startup (GApplication *application)'''
                         'Depends: accountsservice (>= 23.11.69),\n'
                         '         python3,\n         python3-gi,\n', control)
     edits[control] = replace_once(text, 'Suggests: gnome-software | gnome-packagekit,\n',
-                                  'Suggests: openrgb,\n          gnome-software | gnome-packagekit,\n', control)
+                                  'Suggests: openrgb, ckb-next,\n          gnome-software | gnome-packagekit,\n', control)
     # Preflight every anchor before modifying this disposable source tree.
     shutil.copytree(native, destination)
     lighting_source = ROOT.parents[1] / 'accent-rgb'

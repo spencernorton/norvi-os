@@ -94,21 +94,25 @@ Identical devices with the same controller name can share a switch.
 
 The service applies the desktop's color at sign-in, when the accent changes,
 and after wake. Turning off **Match accent color** stops future updates. OpenRGB
-runs only for a scan or an update. Device support depends on OpenRGB's local
-drivers, permissions and Static mode. An RGB cooler wired to a motherboard
-uses that board's lighting controller.
+runs only for a scan or an update. **Find devices** combines compatible OpenRGB
+controllers with RGB keyboards and mice exposed by ckb-next. OpenRGB uses
+Static mode where available and Direct mode on devices that offer it. A
+cooler wired to a motherboard uses that board's lighting controller.
+Discovery respects the drivers and permissions on the machine. Use one
+lighting controller per physical device.
 
 ### Standalone setup
 
 The user service also works independently of the NorviOS Settings panel on
 Linux sessions that publish an accent through the XDG Settings portal.
 
-Use `openrgb` and `python3-gi` with the account's existing device permissions.
+Use `python3-gi` and the drivers for your devices with the account's existing
+device permissions. OpenRGB is optional when ckb-next controls all your devices.
 Prepare an OpenRGB configuration in the directory below with the detectors
 and zone sizes for your lighting. Run
 `openrgb --noautoconnect --config "$rgb_config/openrgb" --list-devices` to see
 controller names. Use `--list-detailed` when available to see zones and check
-for Static mode. A cooler wired to the motherboard uses the matching
+for Static or Direct mode. A cooler wired to the motherboard uses the matching
 controller. Select complete device names. A name can match several identical
 DIMMs. Each selected controller's configured LEDs follow the accent.
 
@@ -128,6 +132,8 @@ systemctl --user enable --now norvi-accent-rgb.service
 ```
 
 Add an `openrgb` field to `targets.json` to select a specific executable.
+For ckb-next, use the exact model reported by the driver as the device name.
+The service uses the running ckb-next daemon for those models.
 Use `journalctl --user -u norvi-accent-rgb.service` to see which controllers
 received updates. The controllers retain their current lighting after syncing
 stops. To remove the service while keeping your lighting configuration,
