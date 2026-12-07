@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Hardware Lighting
+Exec=/usr/bin/python3 /usr/libexec/norvi-accent-rgb --session-start
+NoDisplay=true
+AutostartCondition=if-exists norvi-accent-rgb/targets.json

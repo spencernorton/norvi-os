@@ -5,7 +5,7 @@ panels_libs += static_library(
   sources: files('norvi-panel-content.c', 'cc-wallpaper-panel.c', 'cc-icons-panel.c',
                  'norvi-lock-screen.c', 'cc-lock-screen-panel.c',
                  'norvi-manager-client.c', 'norvi-manager-image.c', 'norvi-pending-store.c', 'norvi-workflow.c',
-                 'norvi-wallpaper-extra.c', 'norvi-source-stage.c', 'norvi-icon-plans.c', 'norvi-icon-info.c', 'norvi-icon-health.c'),
+                 'norvi-lighting.c', 'norvi-wallpaper-extra.c', 'norvi-source-stage.c', 'norvi-icon-plans.c', 'norvi-icon-info.c', 'norvi-icon-health.c'),
   include_directories: top_inc,
   dependencies: common_deps + [
     dependency('gdk-pixbuf-2.0'),
@@ -18,7 +18,7 @@ panels_libs += static_library(
 )
 
 foreach panel_id: ['wallpaper', 'icons', 'lock-screen']
-  desktop = 'gnome-@0@-panel.desktop'.format(panel_id)
+  desktop = 'gnome-' + panel_id + '-panel.desktop'
   i18n.merge_file(
     type: 'desktop',
     input: desktop + '.in',
@@ -28,7 +28,17 @@ foreach panel_id: ['wallpaper', 'icons', 'lock-screen']
     install_dir: control_center_desktopdir,
   )
   install_data(
-    'icons/org.gnome.Settings-@0@-symbolic.svg'.format(panel_id),
+    'icons/org.gnome.Settings-' + panel_id + '-symbolic.svg',
     install_dir: join_paths(control_center_icondir, 'hicolor', 'scalable', 'apps'),
   )
 endforeach
+
+install_data('lighting/sync.py',
+  rename: 'norvi-accent-rgb',
+  install_dir: get_option('libexecdir'),
+)
+install_data('lighting/tech.norvi.AccentLighting1.service',
+  install_dir: get_option('datadir') / 'dbus-1/services',
+)
+install_data('lighting/norvi-accent-rgb.service', install_dir: '/usr/lib/systemd/user')
+install_data('lighting/norvi-accent-rgb.desktop', install_dir: '/etc/xdg/autostart')

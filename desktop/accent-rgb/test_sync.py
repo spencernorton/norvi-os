@@ -1,11 +1,11 @@
+import json
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from gi.repository import GLib
-
-from sync import APPEARANCE, ACCENT, AccentSync, accent_hex, apply_color
+from sync import AccentLighting, accent_hex, apply_color, load_preferences, parse_devices
 
 
 class AccentTests(unittest.TestCase):
@@ -15,40 +15,66 @@ class AccentTests(unittest.TestCase):
         for invalid in ((-1.0, 0.0, 0.0), (0.0, float("nan"), 0.0), "purple"):
             self.assertIsNone(accent_hex(invalid))
 
-    @patch("sync.apply_color", return_value=True)
-    @patch("sync.GLib.timeout_add", side_effect=[1, 2, 3])
-    @patch("sync.GLib.source_remove")
-    def test_coalesces_changes_and_reapplies_on_resume(self, remove, timeout, apply):
-        sync = AccentSync("openrgb", Path("config"), ("Test DRAM",))
-        green = GLib.Variant(
-            "(ssv)", (APPEARANCE, ACCENT, GLib.Variant("(ddd)", (0.0, 1.0, 0.0)))
-        )
-        blue = GLib.Variant(
-            "(ssv)", (APPEARANCE, ACCENT, GLib.Variant("(ddd)", (0.0, 0.0, 1.0)))
-        )
-        scheme = GLib.Variant("(ssv)", (APPEARANCE, "color-scheme", GLib.Variant("u", 1)))
-        for event in (green, blue, blue, scheme):
-            sync.setting_changed(None, None, None, None, None, event)
-        remove.assert_called_once_with(1)
-        self.assertEqual(timeout.call_count, 2)
-        self.assertFalse(sync.apply())
-        apply.assert_called_once_with("openrgb", Path("config"), ("Test DRAM",), "0000FF")
-        sync.sleep_changed(None, None, None, None, None, GLib.Variant("(b)", (False,)))
-        timeout.assert_called_with(1000, sync.apply)
+    def test_legacy_preferences_toggle_and_brightness(self):
+        with tempfile.TemporaryDirectory() as directory, patch("sync.shutil.which", return_value="openrgb"):
+            config = Path(directory)
+            (config / "targets.json").write_text(json.dumps({"devices": ["Test DRAM"]}))
+            lighting = AccentLighting(config)
+            lighting.bus = Mock()
+            lighting.color = "9141AC"
+            self.assertEqual(lighting.desired(), (("Test DRAM",), "9141AC"))
+
+            lighting.configure(0, False, 50, ["Test DRAM"])
+            self.assertIsNone(lighting.desired())
+            self.assertEqual(load_preferences(config)["brightness"], 50)
+            self.assertFalse(load_preferences(config)["enabled"])
+            with self.assertRaisesRegex(ValueError, "changed"):
+                lighting.configure(0, True, 50, ["Test DRAM"])
+            with self.assertRaisesRegex(ValueError, "Select"):
+                lighting.configure(1, True, 50, ["Undiscovered device"])
+            with patch.object(lighting, "schedule"):
+                lighting.configure(1, True, 50, ["Test DRAM"])
+            self.assertEqual(lighting.desired(), (("Test DRAM",), "482056"))
+            self.assertEqual(lighting.snapshot().unpack()[:5], (2, True, 50, True, False))
+
+    def test_new_system_defaults_to_off(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertEqual(
+                load_preferences(Path(directory)), {"enabled": False, "brightness": 100, "devices": []}
+            )
 
 
 class OpenRGBTests(unittest.TestCase):
+    def test_discovery_groups_identical_dimms_and_excludes_ambiguous_targets(self):
+        listing = """
+0: Test DRAM
+  Type:           DRAM
+  Modes: Direct Off [Static] Breathing
+1: Test DRAM
+  Type:           DRAM
+  Modes: [Direct] Static
+2: Example Graphics
+  Type:           GPU
+  Modes: Static
+3: Example Graphics Pro
+  Type:           GPU
+  Modes: Direct
+4: Example Pump
+  Type:           Cooler
+  Modes: Static Direct
+5: Indicator
+  Modes: Off Indicator
+"""
+        self.assertEqual(parse_devices(listing), {"Test DRAM": ("DRAM", 2), "Example Pump": ("Cooler", 1)})
+
     @patch("sync.subprocess.run")
     def test_missing_controller_keeps_other_targets(self, run):
         run.side_effect = [
             subprocess.CompletedProcess([], 255, 'Error: Cannot find device "Test GPU"\n'),
             subprocess.CompletedProcess([], 0, ""),
         ]
-        with self.assertLogs("norvi-accent-rgb", level="WARNING") as log:
-            self.assertTrue(
-                apply_color("openrgb", Path("config"), ("Test DRAM", "Test GPU"), "123456")
-            )
-        self.assertIn("Test GPU", log.output[0])
+        with tempfile.TemporaryDirectory() as config, self.assertLogs("norvi-accent-rgb", level="WARNING"):
+            self.assertEqual(apply_color("openrgb", Path(config), ("Test DRAM", "Test GPU"), "123456"), 1)
         first, second = (call.args[0] for call in run.call_args_list)
         self.assertEqual(first.count("--device"), 2)
         self.assertIn("--noautoconnect", second)
@@ -58,8 +84,8 @@ class OpenRGBTests(unittest.TestCase):
     @patch("sync.subprocess.run")
     def test_cli_error_is_detected_even_with_success_exit(self, run):
         run.return_value = subprocess.CompletedProcess([], 0, "Error: Mode unavailable")
-        with self.assertRaisesRegex(RuntimeError, "Mode unavailable"):
-            apply_color("openrgb", Path("config"), ("Test DRAM",), "123456")
+        with tempfile.TemporaryDirectory() as config, self.assertRaisesRegex(RuntimeError, "Mode unavailable"):
+            apply_color("openrgb", Path(config), ("Test DRAM",), "123456")
 
 
 if __name__ == "__main__":

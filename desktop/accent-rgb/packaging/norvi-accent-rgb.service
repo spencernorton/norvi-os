@@ -1,0 +1,13 @@
+[Unit]
+Description=Hardware accent lighting
+PartOf=graphical-session.target
+Requisite=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=dbus
+BusName=tech.norvi.AccentLighting1
+ExecStart=/usr/bin/python3 /usr/libexec/norvi-accent-rgb
+Slice=session.slice
+Restart=on-failure
+RestartSec=5s

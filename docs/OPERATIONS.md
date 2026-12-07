@@ -86,9 +86,22 @@ The installers themselves do not access the network.
 
 ## Hardware accent lighting
 
-The optional user service follows **Settings → Appearance → Accent**. It
-applies the desktop's color in Static mode when you sign in, when the accent
-changes and when the system wakes. OpenRGB runs for each update and then exits.
+In a NorviOS build with the native Appearance panel, open **Settings →
+Appearance → Hardware Lighting**. Expand **Device settings** and choose
+**Find devices**. Select the devices you want, set **Brightness**, and turn on
+**Match accent color**. The selection belongs to this account on this machine.
+Identical devices with the same controller name can share a switch.
+
+The service applies the desktop's color at sign-in, when the accent changes,
+and after wake. Turning off **Match accent color** stops future updates. OpenRGB
+runs only for a scan or an update. Device support depends on OpenRGB's local
+drivers, permissions and Static mode. An RGB cooler wired to a motherboard
+uses that board's lighting controller.
+
+### Standalone setup
+
+The user service also works independently of the NorviOS Settings panel on
+Linux sessions that publish an accent through the XDG Settings portal.
 
 Use `openrgb` and `python3-gi` with the account's existing device permissions.
 Prepare an OpenRGB configuration in the directory below with the detectors
@@ -105,7 +118,7 @@ install -d -m 700 "$rgb_config/openrgb"
 # Put the lighting configuration in "$rgb_config/openrgb".
 # Replace the example device name with the name reported by OpenRGB.
 cat > "$rgb_config/targets.json" <<'EOF'
-{"devices": ["Example RGB memory"]}
+{"devices": ["Example RGB memory"], "enabled": true, "brightness": 100}
 EOF
 install -Dm644 desktop/accent-rgb/sync.py "$HOME/.local/libexec/norvi-accent-rgb"
 install -Dm644 desktop/accent-rgb/norvi-accent-rgb.service \
