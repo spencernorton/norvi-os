@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=tech.norvi.AccentLighting1
+Exec=/usr/bin/python3 /usr/libexec/norvi-accent-rgb
+SystemdService=norvi-accent-rgb.service

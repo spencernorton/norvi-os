@@ -53,7 +53,8 @@ def appearance_edits(source):
     text = text[:accent_start] + text[accent_end:]
     wallpaper_start = text.index('          Adw.PreferencesGroup {\n            Box wallpaper_mount { orientation: vertical; }')
     wallpaper_end = text.index('\n          }', wallpaper_start) + len('\n          }')
-    text = text[:wallpaper_end] + '\n\n' + accent_block + text[wallpaper_end:]
+    lighting = '          Box lighting_mount { orientation: vertical; }'
+    text = text[:wallpaper_end] + '\n\n' + accent_block + '\n\n' + lighting + text[wallpaper_end:]
     # One explicit scroll owner for Wallpaper, Accent, Style and OLED. Give
     # the photo overview more room than PreferencesPage's internal clamp.
     opening = '        child: Adw.PreferencesPage {'
@@ -80,6 +81,7 @@ def appearance_edits(source):
     text = replace_once(path.read_text(), '#include "cc-background-chooser.h"',
                         '/* Norvi wallpaper content (panels/norvi, linked into the shell binary). */\n'
                         'extern GtkWidget *norvi_panel_content_new (const char *panel_id);\n'
+                        'extern GtkWidget *norvi_lighting_new (void);\n'
                         'extern void norvi_panel_content_cancel (void *content);\n'
                         'extern gboolean norvi_panel_content_select_section (void *content, const char *section);\n'
                         'extern void norvi_panel_content_set_embedded (void *content, gboolean embedded);', path)
@@ -111,10 +113,11 @@ cc_background_panel_class_init (CcBackgroundPanelClass *klass)
                         '  g_object_class_override_property (object_class, 1, "parameters");\n'
                         '  object_class->dispose = cc_background_panel_dispose;\n', path)
     text = replace_once(text, '  CcBackgroundChooser *background_chooser;\n',
-                        '  GtkBox *wallpaper_mount;\n  GtkWidget *wallpaper_content;\n', path)
+                        '  GtkBox *wallpaper_mount;\n  GtkBox *lighting_mount;\n  GtkWidget *wallpaper_content;\n', path)
     text = replace_once(text,
                         '  gtk_widget_class_bind_template_child (widget_class, CcBackgroundPanel, background_chooser);\n',
-                        '  gtk_widget_class_bind_template_child (widget_class, CcBackgroundPanel, wallpaper_mount);\n', path)
+                        '  gtk_widget_class_bind_template_child (widget_class, CcBackgroundPanel, wallpaper_mount);\n'
+                        '  gtk_widget_class_bind_template_child (widget_class, CcBackgroundPanel, lighting_mount);\n', path)
     for anchor in [
         '#define WP_LOCK_PATH_ID "org.gnome.desktop.screensaver"\n',
         '  GSettings *lock_settings;\n',
@@ -134,7 +137,8 @@ cc_background_panel_class_init (CcBackgroundPanelClass *klass)
                         '  gtk_widget_init_template (GTK_WIDGET (self));\n\n'
                         '  self->wallpaper_content = norvi_panel_content_new ("wallpaper");\n'
                         '  norvi_panel_content_set_embedded (self->wallpaper_content, TRUE);\n'
-                        '  gtk_box_append (self->wallpaper_mount, self->wallpaper_content);\n', path)
+                        '  gtk_box_append (self->wallpaper_mount, self->wallpaper_content);\n'
+                        '  gtk_box_append (self->lighting_mount, norvi_lighting_new ());\n', path)
     text = replace_once(text,
                         'cc_background_panel_dispose (GObject *object)\n{\n  CcBackgroundPanel *self = CC_BACKGROUND_PANEL (object);\n',
                         'cc_background_panel_dispose (GObject *object)\n{\n  CcBackgroundPanel *self = CC_BACKGROUND_PANEL (object);\n\n'
@@ -248,8 +252,24 @@ cc_application_startup (GApplication *application)'''
         p.suffix in {'.c', '.blp'} or p.name.endswith('.desktop.in')))
     entries = ['panels/norvi/' + p.relative_to(native).as_posix() for p in translatable]
     edits[path] = path.read_text().rstrip() + '\n' + '\n'.join(entries) + '\n'
+    package = source / 'debian/gnome-control-center.install'
+    edits[package] = package.read_text().rstrip() + (
+        '\netc/xdg/autostart/norvi-accent-rgb.desktop\n'
+        'usr/lib/systemd/user/norvi-accent-rgb.service\n'
+    )
+    control = source / 'debian/control'
+    text = replace_once(control.read_text(),
+                        'Depends: accountsservice (>= 23.11.69),\n',
+                        'Depends: accountsservice (>= 23.11.69),\n'
+                        '         python3,\n         python3-gi,\n', control)
+    edits[control] = replace_once(text, 'Suggests: gnome-software | gnome-packagekit,\n',
+                                  'Suggests: openrgb, ckb-next,\n          gnome-software | gnome-packagekit,\n', control)
     # Preflight every anchor before modifying this disposable source tree.
     shutil.copytree(native, destination)
+    lighting_source = ROOT.parents[1] / 'accent-rgb'
+    lighting = destination / 'lighting'
+    shutil.copytree(lighting_source / 'packaging', lighting)
+    shutil.copyfile(lighting_source / 'sync.py', lighting / 'sync.py')
     for path, text in edits.items():
         path.write_text(text)
     print(f'Integrated Wallpaper, Icons, Lock Screen, and Screen Time into {source}')

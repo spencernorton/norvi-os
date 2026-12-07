@@ -47,6 +47,8 @@ jobs:
         env:
           NORVI_TEST_PACKAGE_INSTALL: '1'
         run: python3 -m unittest discover -s tests/vm -p 'test_*.py'
+      - name: Desktop accent lighting
+        run: python3 -m unittest discover -s desktop/accent-rgb -p 'test_*.py'
       - name: Verify user-extension upgrade and removal
         run: |
           python3 desktop/window-glass/tests/test-prepare.py
