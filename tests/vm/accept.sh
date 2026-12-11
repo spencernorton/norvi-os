@@ -82,6 +82,11 @@ recommends=$(dpkg-query -W -f='${Recommends}' norvi-os | tr ',' '\n' | awk '{pri
 # Debian validates these package-name fields; splitting the list is intentional.
 # shellcheck disable=SC2086
 dpkg --verify norvi-os $recommends > evidence/dpkg-verify.txt
+if grep -Fxq 'gnome-shell-extension-norvi-notifications' <<< "$recommends"; then
+    test "$(dpkg-query -W -f='${db:Status-Status}' gnome-shell-extension-norvi-notifications)" = installed
+    test -f /usr/share/gnome-shell/extensions/norvi-notifications@norvi.local/clockPanel.js
+    gsettings list-keys org.gnome.shell.extensions.norvi-notifications | grep -Fxq banner-position
+fi
 test ! -s evidence/dpkg-verify.txt
 systemctl start gdm3
 systemctl is-active --quiet gdm3

@@ -1,3 +1,10 @@
+norvi-os (1.5.1) resolute; urgency=medium
+
+  * Package the clock, calendar, playback and notification panel.
+  * Recommend the removable panel in the desktop metapackage.
+
+ -- NorviTech <apt@globalentry.systems>  Thu, 10 Dec 2026 12:00:00 +0000
+
 norvi-os (1.5.0) resolute; urgency=medium
 
   * Recommend the removable live window glass component.

@@ -83,6 +83,7 @@ they are, so nothing on this page is a mystery.
 | Named workspaces on the left of the top bar | [Workspace Bar](https://github.com/spencernorton/workspace-bar) | NorviTech, *published* |
 | The top bar that turns transparent over the desktop, at an opacity measured from the wallpaper | [Transparent Top Bar (Auto)](https://github.com/spencernorton/transparent-top-bar) | NorviTech fork of [Transparent Top Bar](https://github.com/lamarios/gnome-shell-extension-transparent-top-bar), *published* |
 | The weather in the top bar and its forecast panel | GEweather | NorviTech fork of [SimpleWeather](https://github.com/romanlefler/SimpleWeather) |
+| Calendar, playback and notification history along the right edge | Norvi Clock Panel | Included in the NorviOS desktop packages |
 | The clock on the right of the top bar | Move Clock | [Third-party](https://extensions.gnome.org/extension/2/move-clock/), unchanged |
 | A system menu that shows only the power button | [Power Only Quick Settings](https://github.com/spencernorton/power-only-quicksettings) | NorviTech, *published* |
 | The large clock and weather on the lock screen | [Lock Screen Suite](https://github.com/spencernorton/lock-screen-suite) | NorviTech, *published* |
@@ -164,7 +165,14 @@ GNOME loads the updated extensions at the next sign-in. Existing profiles
 keep their enabled extensions. On a fresh profile, open **Extensions** and
 enable the components you want. If you choose XDock, turn off Ubuntu Dock
 so that a single dock handles the launcher and its keyboard shortcuts.
-To enable just window glass from a terminal, run the following command.
+Enable **Norvi Notifications** to open the panel from the top-bar clock or by resting the pointer in the upper-right corner. Supported music and video players appear between the calendar and notification history. To install or enable the panel separately, use the following commands.
+
+```bash
+sudo apt install gnome-shell-extension-norvi-notifications
+gnome-extensions enable norvi-notifications@norvi.local
+```
+
+To enable window glass from a terminal, run the following command.
 
 ```bash
 gnome-extensions enable blur-my-shell@aunetx

@@ -33,9 +33,13 @@ under `## Unreleased` in the changelog until preparing a release.
 7. Verify download checksums and installation on a clean supported system.
    Update the website's guides and media when visible behavior changes.
 
+## Clock panel package
+
+Desktop release 1.5.1 ships the all-architecture metapackage and the independent clock-panel package. Both build from the tagged source archive with `dpkg-buildpackage -A -us -uc`. The upgrade test uses the published 1.5.0 window-glass package alongside these two packages.
+
 ## Rebuild the window-glass packages
 
-Each desktop release from 1.5.0 includes the all-architecture metapackage, the
+Desktop release 1.5.0 includes the all-architecture metapackage, the
 amd64 window-glass component, the tagged project source, and the original
 Ubuntu Mutter and Blur my Shell sources. On an amd64 Ubuntu 26.04 build host
 with the Debian build dependencies installed, verify and restore the complete

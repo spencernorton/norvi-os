@@ -14,6 +14,42 @@ const wait = ms => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT
     return GLib.SOURCE_REMOVE;
 }));
 const check = (condition, message) => { if (!condition) throw new Error(message); };
+async function checkClockPanel() {
+    const uuid = 'norvi-notifications@norvi.local';
+    const location = `/usr/share/gnome-shell/extensions/${uuid}`;
+    if (!GLib.file_test(location, GLib.FileTest.IS_DIR))
+        return; // Older archive releases do not provide a clock panel.
+    const extension = Main.extensionManager.lookup(uuid);
+    check(extension?.state === 1 && extension.path === location, 'Packaged clock panel failed to load');
+    const button = Main.panel.statusArea.dateMenu;
+    const panel = extension.stateObj._clockPanel;
+    const seat = global.stage.context.get_backend().get_default_seat();
+    const pointer = seat.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+    const move = (x, y) => pointer.notify_absolute_motion(GLib.get_monotonic_time(), x, y);
+    const monitor = Main.layoutManager.primaryMonitor;
+    seat.warp_pointer(monitor.x + 200, monitor.y + 200);
+    move(monitor.x + 204, monitor.y + 204);
+    await wait(120);
+    move(monitor.x + monitor.width - 1, monitor.y + 1);
+    await wait(750);
+    check(button.menu.isOpen && panel._panel.mapped, 'The upper-right corner did not open the clock panel');
+    button.menu.close();
+    await wait(180);
+    const [x, y] = button.get_transformed_position();
+    const [w, h] = button.get_transformed_size();
+    move(Math.round(x + w / 2), Math.round(y + h / 2));
+    await wait(90);
+    pointer.notify_button(GLib.get_monotonic_time(), 1, Clutter.ButtonState.PRESSED);
+    await wait(50);
+    pointer.notify_button(GLib.get_monotonic_time(), 1, Clutter.ButtonState.RELEASED);
+    await wait(250);
+    check(button.menu.isOpen && button._calendar.mapped && panel._list.mapped,
+        'The clock did not open the calendar and notification tray');
+    button.menu.close();
+    move(monitor.x + 200, monitor.y + 200);
+    console.log('NORVI-SESSION clock panel loaded from the system package and opened from both entry points');
+}
+
 function checkPackagedLoader(selection) {
     GObject.type_class_ref(Meta.WindowActor.$gtype);
     GObject.type_class_ref(Clutter.Actor.$gtype);
@@ -104,6 +140,8 @@ export default class Acceptance extends Extension {
             console.log(`NORVI-SESSION glass: ${profile} loaded the packaged application component`);
         }
         Main.overview.hide();
+        await wait(500);
+        await checkClockPanel();
         Main.panel.statusArea.quickSettings.menu.open();
         await wait(500);
         check(Main.panel.statusArea.quickSettings.menu.isOpen, 'Quick Settings did not open');

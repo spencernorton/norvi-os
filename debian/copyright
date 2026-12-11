@@ -6,6 +6,11 @@ Files: *
 Copyright: 2026 Spencer Norton
 License: GPL-3.0-or-later
 
+Files: desktop/clock-panel/*
+Copyright: 2026 Spencer Norton
+License: GPL-2+
+ See /usr/share/common-licenses/GPL-2 for the full license text.
+
 Files: desktop/sources/gnome-control-center/*
 Copyright: 2026 Spencer Norton
 License: GPL-2+

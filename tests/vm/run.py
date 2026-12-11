@@ -40,6 +40,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=Path(__file__).resolve().parents[2])
     parser.add_argument("--candidate", type=Path)
+    parser.add_argument("--clock-panel", type=Path, help="Clock panel Debian to verify alongside the desktop candidate")
     parser.add_argument("--companion", type=Path, help="Window glass Debian from the same producer build")
     parser.add_argument("--cache", type=Path, default=Path.home() / ".cache/norvi-vm")
     parser.add_argument("--out", type=Path, required=True)
@@ -117,6 +118,11 @@ def main():
                 for item in args.source.resolve().iterdir():
                     if item.name not in {".git", "dist", ".venv", "node_modules"}:
                         archive.add(item, arcname="source/" + item.name)
+                if args.clock_panel:
+                    panel = args.clock_panel.resolve()
+                    archive.add(panel, arcname="clock-panel.deb")
+                    with panel.open("rb") as packaged:
+                        result["clock_panel_sha256"] = hashlib.file_digest(packaged, "sha256").hexdigest()
                 if args.companion:
                     companion = args.companion.resolve()
                     archive.add(companion, arcname="companion.deb")

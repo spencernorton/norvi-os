@@ -1,0 +1,4 @@
+desktop/clock-panel/*.js usr/share/gnome-shell/extensions/norvi-notifications@norvi.local/
+desktop/clock-panel/stylesheet.css usr/share/gnome-shell/extensions/norvi-notifications@norvi.local/
+desktop/clock-panel/metadata.json usr/share/gnome-shell/extensions/norvi-notifications@norvi.local/
+desktop/clock-panel/schemas/*.gschema.xml usr/share/glib-2.0/schemas/
