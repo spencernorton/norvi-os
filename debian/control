@@ -154,5 +154,5 @@ Recommends: norvi-archive-keyring
 Description: Calendar, media and notifications for the GNOME clock menu
  Opens a full-height side panel from the top-bar clock or a display's
  upper-right corner. The panel shows the native calendar, current media
- controls and grouped notifications. Per-application settings control
- banner placement, timeout and notification history.
+ controls and grouped notifications. Settings control banner position and
+ timeout. Per-application policies govern notification history.
