@@ -3,7 +3,7 @@ requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "kleos-icon-manager"
+name = "norvi-icon-manager"
 version = "2.0.0rc5"
 description = "Custom application icons for the GNOME Settings Icons panel"
 readme = "README.md"

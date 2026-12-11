@@ -29,10 +29,20 @@ async function checkClockPanel() {
     const monitor = Main.layoutManager.primaryMonitor;
     seat.warp_pointer(monitor.x + 200, monitor.y + 200);
     move(monitor.x + 204, monitor.y + 204);
-    await wait(120);
+    await wait(180);
+    Main.overview.hide();
+    const deadline = GLib.get_monotonic_time() + 5000000;
+    while (Main.overview.visible || Main.actionMode !== Shell.ActionMode.NORMAL) {
+        check(GLib.get_monotonic_time() < deadline,
+            `Desktop did not become interactive: mode=${Main.actionMode} overview=${Main.overview.visible}`);
+        await wait(75);
+    }
     move(monitor.x + monitor.width - 1, monitor.y + 1);
     await wait(750);
-    check(button.menu.isOpen && panel._panel.mapped, 'The upper-right corner did not open the clock panel');
+    const [px, py] = global.get_pointer();
+    const picked = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, px, py);
+    check(button.menu.isOpen && panel._panel.mapped,
+        `The upper-right corner did not open: position=${px},${py} target=${picked?.name} mode=${Main.actionMode} overview=${Main.overview.visible} fullscreen=${monitor.inFullscreen} hover=${panel._corners.some(c => c.hover)}`);
     button.menu.close();
     await wait(180);
     const [x, y] = button.get_transformed_position();
