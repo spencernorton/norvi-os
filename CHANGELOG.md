@@ -6,6 +6,10 @@ All notable changes to NorviOS are documented here.
 
 - Publish the rebuildable native Settings, desktop icon menu and icon service sources.
 
+## 1.5.1 — 2026-12-10
+
+- Add the clock panel as a removable desktop component. Open it from the clock or the upper-right corner to see the calendar, control playback and read grouped notifications.
+
 ## 1.5.0 — 2026-11-26
 
 - Package selective application blur for Ubuntu Wayland and preserve the installed v76 desktop preferences. Other materials use their existing renderers.

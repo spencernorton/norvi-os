@@ -1,0 +1,15 @@
+{
+  "uuid": "norvi-notifications@norvi.local",
+  "name": "Norvi Notifications",
+  "description": "Full-height clock and calendar panel with media playback, grouped notifications, configurable corner banners and per-app notification policies.",
+  "shell-version": [
+    "50",
+    "51"
+  ],
+  "session-modes": [
+    "user"
+  ],
+  "settings-schema": "org.gnome.shell.extensions.norvi-notifications",
+  "url": "https://github.com/spencernorton/norvi-os",
+  "version": 5
+}

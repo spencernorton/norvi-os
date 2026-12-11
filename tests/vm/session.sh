@@ -37,7 +37,7 @@ gsettings set org.gnome.desktop.interface enable-animations false
 # XDock owns the dock and its keyboard shortcuts in the NorviOS session.
 gsettings set org.gnome.shell disabled-extensions "['ubuntu-dock@ubuntu.com']"
 gsettings set org.gnome.shell enabled-extensions \
-    "['acceptance@norvi.test', 'blur-my-shell@aunetx', 'xdock@spencercnorton.github.io', 'workspace-bar@spencercnorton.github.io', 'transparent-top-bar@spencercnorton.github.io', 'power-only-quicksettings@spencercnorton.github.io', 'lock-screen-suite@spencercnorton.github.io', 'wallpaper-suite@spencercnorton.github.io', 'xnote-placement@spencercnorton.github.io']"
+    "['acceptance@norvi.test', 'blur-my-shell@aunetx', 'xdock@spencercnorton.github.io', 'workspace-bar@spencercnorton.github.io', 'transparent-top-bar@spencercnorton.github.io', 'power-only-quicksettings@spencercnorton.github.io', 'lock-screen-suite@spencercnorton.github.io', 'wallpaper-suite@spencercnorton.github.io', 'xnote-placement@spencercnorton.github.io', 'norvi-notifications@norvi.local']"
 source source/tests/vm/stop-shell.sh
 command=(gnome-shell --headless --wayland --virtual-monitor 1280x800)
 if [[ ${NORVI_GLASS_TEST_PROFILE:-baseline} != baseline ]]; then

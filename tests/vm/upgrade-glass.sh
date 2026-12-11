@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
-# Use the producer's two Debians as a signed local repository in the VM.
+# Present the candidate desktop components as a signed local repository in the VM.
 # Let Ubuntu's normal upgrade select the newly recommended desktop component.
 set -euo pipefail
 test "$(cat /sys/class/dmi/id/product_name)" = 'Norvi Acceptance'
 repo=/var/tmp/norvi-producer
 install -d -m755 "$repo"
-for file in candidate.deb companion.deb; do
+packages=(candidate.deb companion.deb)
+if [ -s clock-panel.deb ]; then
+    packages+=(clock-panel.deb)
+fi
+for file in "${packages[@]}"; do
     name=$(dpkg-deb -f "$file" Package)
     version=$(dpkg-deb -f "$file" Version)
     architecture=$(dpkg-deb -f "$file" Architecture)
@@ -36,6 +40,9 @@ apt-get update -qq
 apt-cache policy norvi-os norvi-window-glass gnome-rounded-blur gnome-shell-extension-workspace-bar gnome-shell-extension-xdock > evidence/upgrade-policy.txt
 LC_ALL=C apt -s upgrade > evidence/default-upgrade.txt 2>&1
 grep -Eq '^Inst norvi-window-glass(:amd64)? ' evidence/default-upgrade.txt
+if [ -s clock-panel.deb ]; then
+    grep -Eq '^Inst gnome-shell-extension-norvi-notifications(:[a-z0-9-]+)? ' evidence/default-upgrade.txt
+fi
 
 # Apply the same upgrade policy to the producer's candidates in this guest.
 # The full simulation above includes all configured Ubuntu and Norvi sources.
@@ -52,7 +59,7 @@ if grep -Eq '^Remv norvi-os(:[a-z0-9-]+)? ' evidence/optional-glass-removal.txt;
     echo 'Removing optional glass would remove the desktop metapackage.' >&2
     exit 1
 fi
-for file in candidate.deb companion.deb; do
+for file in "${packages[@]}"; do
     package=$(dpkg-deb -f "$file" Package)
     test "$(dpkg-query -W -f='${Version}' "$package")" = "$(dpkg-deb -f "$file" Version)"
     ctrl=$(mktemp -d)

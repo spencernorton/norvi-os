@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <enum id="org.gnome.shell.extensions.norvi-notifications.banner-position">
+    <value nick="top-center" value="0"/>
+    <value nick="top-right" value="1"/>
+    <value nick="bottom-right" value="2"/>
+    <value nick="bottom-left" value="3"/>
+  </enum>
+  <schema id="org.gnome.shell.extensions.norvi-notifications"
+          path="/org/gnome/shell/extensions/norvi-notifications/">
+    <key name="banner-position" enum="org.gnome.shell.extensions.norvi-notifications.banner-position">
+      <default>'bottom-right'</default>
+      <summary>Banner position</summary>
+      <description>Edge/corner where notification banners appear.</description>
+    </key>
+    <key name="banner-timeout-ms" type="u">
+      <default>6000</default>
+      <summary>Banner auto-dismiss timeout (ms)</summary>
+      <description>How long a banner stays before auto-dismissing. Hovering pauses dismissal.</description>
+    </key>
+    <key name="force-critical-timeout" type="b">
+      <default>true</default>
+      <summary>Auto-dismiss critical banners too</summary>
+      <description>Apply the banner timeout to CRITICAL urgency notifications, except sticky apps.</description>
+    </key>
+    <key name="sticky-apps" type="as">
+      <default>['dev.norvi.helios']</default>
+      <summary>Sticky apps</summary>
+      <description>Desktop application IDs exempt from tray expiry and critical banner timeouts.</description>
+    </key>
+    <key name="transient-apps" type="as">
+      <default>['thunderbird', 'dev.norvi.PenguinMail']</default>
+      <summary>Banner-only apps</summary>
+      <description>Desktop ids whose notifications show a banner but are never stored in the tray.</description>
+    </key>
+    <key name="blocked-apps" type="as">
+      <default>[]</default>
+      <summary>Blocked apps</summary>
+      <description>Desktop ids whose notifications are dropped entirely.</description>
+    </key>
+    <key name="tray-ttl-seconds" type="u">
+      <default>1800</default>
+      <summary>Tray entry lifetime (seconds)</summary>
+      <description>Stored tray notifications older than this expire. 0 keeps them until dismissed.</description>
+    </key>
+  </schema>
+</schemalist>

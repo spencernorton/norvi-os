@@ -107,6 +107,7 @@ Recommends:
  norvi-window-glass,
  gnome-rounded-blur (>= 2.0.0),
  gnome-shell-extension-lock-screen-suite,
+ gnome-shell-extension-norvi-notifications,
  gnome-shell-extension-power-only-quicksettings,
  gnome-shell-extension-transparent-top-bar,
  gnome-shell-extension-workspace-bar (>= 1.0.4),
@@ -144,3 +145,14 @@ Description: Live window glass for the NorviOS desktop
  continue to use their selected effects. A matched Ubuntu Wayland session
  can use damage bounds from a private pair of compositor libraries. Ubuntu
  retains ownership of its system compositor and can update it independently.
+
+Package: gnome-shell-extension-norvi-notifications
+Architecture: all
+Section: gnome
+Depends: ${misc:Depends}, gnome-shell (>= 50~), gnome-shell (<< 52~)
+Recommends: norvi-archive-keyring
+Description: Calendar, media and notifications for the GNOME clock menu
+ Opens a full-height side panel from the top-bar clock or a display's
+ upper-right corner. The panel shows the native calendar, current media
+ controls and grouped notifications. Settings control banner position and
+ timeout. Per-application policies govern notification history.

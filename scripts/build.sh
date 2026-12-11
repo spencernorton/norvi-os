@@ -7,7 +7,7 @@ version=$(dpkg-parsechangelog -l "$root/debian/changelog" -S Version)
 stamp=${SOURCE_DATE_EPOCH:-$(dpkg-parsechangelog -l "$root/debian/changelog" -S Timestamp)}
 export SOURCE_DATE_EPOCH="$stamp"
 mkdir -p "$out"
-packages=("norvi-os_${version}_all.deb")
+packages=("norvi-os_${version}_all.deb" "gnome-shell-extension-norvi-notifications_${version}_all.deb")
 build_type=--build=all
 if [ "$(dpkg-architecture -qDEB_HOST_ARCH)" = amd64 ]; then
     packages+=("norvi-window-glass_${version}_amd64.deb")

@@ -2,7 +2,7 @@
   "distribution": "Ubuntu 26.04",
   "source_package": "gnome-control-center",
   "source_version": "1:50.3-0ubuntu0.2",
-  "base_url": "https://archive.ubuntu.com/ubuntu/pool/main/g/gnome-control-center/",
+  "base_url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/g/gnome-control-center/",
   "files": [
     {
       "name": "gnome-control-center_50.3-0ubuntu0.2.dsc",

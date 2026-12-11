@@ -35,15 +35,6 @@ jobs:
             gnome-control-center) apt-get build-dep -y --no-install-recommends gnome-control-center ;;
             desktop-icons) apt-get build-dep -y --no-install-recommends gnome-shell-ubuntu-extensions ;;
           esac
-      - name: Download the pinned Ubuntu Settings source through APT
-        if: matrix.package == 'gnome-control-center'
-        working-directory: desktop/sources/gnome-control-center
-        shell: bash
-        run: |
-          version=$(python3 -c "import json; print(json.load(open('upstream.lock.json'))['source_version'])")
-          mkdir -p /tmp/ubuntu-sources
-          cd /tmp/ubuntu-sources
-          apt-get -o Acquire::Retries=3 source --only-source --download-only "gnome-control-center=$version"
       - name: Build from distributable source
         shell: bash
         working-directory: desktop/sources
