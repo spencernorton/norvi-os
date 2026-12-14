@@ -1,0 +1,182 @@
+/* Norvi Quick Access: NorviOS menu material on GNOME's Quick Settings.
+ *
+ * Every rule is scoped to classes this extension adds, so nothing outside the
+ * sheet moves. The plate background is deliberately left to Blur My Shell,
+ * which paints every popup (the clock panel included) as the same dark glass;
+ * matching that is what makes the two sheets read as one surface.
+ *
+ * Blur My Shell styles Quick Settings with 2-3 class !important rules
+ * (".bms-popup-background-transparent .quick-settings .icon-button"), so the
+ * overrides below use !important with a ".quick-settings.norvi-qa-plate"
+ * prefix to stay one class more specific. */
+
+/* ---- top bar: one even, tighter rhythm for everything right of centre ----
+ * Yaru gives panel buttons 12 px of side padding and status icons another
+ * 10 px of padding and margin, so tray icons, the weather, this button and
+ * the clock all sat at different distances (13 to 29 px). Here every
+ * right-box button gets the same 6 px and icons get none, so every gap
+ * between items is about 13 px. */
+#panel #panelRight .panel-button { -natural-hpadding: 6px; -minimum-hpadding: 4px; }
+#panel #panelRight .panel-button .system-status-icon { padding: 0; margin: 0; }
+/* AppIndicator's compact mode gives tray icons an inline 10 px, which no
+ * stylesheet can override; with compact mode off they follow this spacing.
+ * The clock draws its hover pill on its label, so its button gets no
+ * padding and the label 4 px (+3 px pill border). */
+#panel #panelRight .panel-button.clock-display { -natural-hpadding: 0; -minimum-hpadding: 0; }
+#panel #panelRight .panel-button.clock-display .clock { padding: 0 4px; }
+
+/* ---- bar button ---- */
+#panel .panel-button .norvi-qa-glyph { padding: 0; }
+#panel .panel-button .norvi-qa-glyph .system-status-icon { padding: 0; margin: 0; }
+.norvi-qa-privacy-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background-color: #f8a33c;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
+}
+
+/* ---- sheet: the clock panel's column, radius, border and padding ---- */
+.popup-menu-boxpointer.norvi-qa-popup {
+    -arrow-rise: 0px;
+    -arrow-base: 0px;
+    -arrow-border-radius: 0px;
+    -arrow-border-width: 0px;
+    -boxpointer-gap: 0px;
+}
+.popup-menu-content.quick-settings.norvi-qa-plate {
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 20px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+    padding: 18px;
+    /* 392 px overall, like the clock panel: content + 2 x 18 padding + 2 x 1 border */
+    width: 354px;
+    min-width: 354px;
+    max-width: 354px;
+}
+.quick-settings.norvi-qa-plate .quick-settings-grid { spacing-rows: 8px; spacing-columns: 8px; }
+.norvi-qa-rule { height: 1px; background-color: rgba(255, 255, 255, 0.10); margin: 6px 4px; }
+
+/* ---- sound ---- */
+.quick-settings.norvi-qa-plate .quick-slider > StBoxLayout { spacing: 10px; }
+.quick-settings.norvi-qa-plate .quick-slider .icon-button:first-child {
+    padding: 8px;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.12) !important;
+    color: #ffffff;
+}
+.quick-settings.norvi-qa-plate .quick-slider .icon-button:first-child:hover,
+.quick-settings.norvi-qa-plate .quick-slider .icon-button:first-child:focus { background-color: rgba(255, 255, 255, 0.18) !important; }
+.quick-settings.norvi-qa-plate .quick-slider .icon-button:first-child:active { background-color: rgba(255, 255, 255, 0.24) !important; }
+.quick-settings.norvi-qa-plate .quick-slider .icon-button:first-child StIcon { icon-size: 16px; }
+.quick-settings.norvi-qa-plate .quick-slider .icon-button:last-child {
+    padding: 10px;
+    border-radius: 999px;
+    background-color: transparent !important;
+    color: rgba(255, 255, 255, 0.78);
+}
+.quick-settings.norvi-qa-plate .quick-slider .icon-button:last-child:hover,
+.quick-settings.norvi-qa-plate .quick-slider .icon-button:last-child:focus { background-color: rgba(255, 255, 255, 0.10) !important; }
+.quick-settings.norvi-qa-plate .quick-slider .icon-button:last-child:active { background-color: rgba(255, 255, 255, 0.16) !important; }
+.quick-settings.norvi-qa-plate .quick-slider .icon-button:last-child StIcon { icon-size: 12px; }
+.quick-settings.norvi-qa-plate .quick-slider .slider-bin { padding: 6px 4px; min-height: 20px; }
+.quick-settings.norvi-qa-plate .quick-slider .slider {
+    -barlevel-height: 6px;
+    -barlevel-background-color: rgba(255, 255, 255, 0.16);
+    -barlevel-active-background-color: -st-accent-color;
+    -slider-handle-radius: 8px;
+    color: #ffffff;
+}
+.norvi-qa-device { font-size: 12px; color: rgba(255, 255, 255, 0.70); padding: 0 4px 2px; spacing: 4px; }
+.norvi-qa-device-live { color: #f8a33c; }
+
+/* ---- toggles: cards with an icon disc ---- */
+.quick-settings.norvi-qa-plate .quick-toggle,
+.quick-settings.norvi-qa-plate .quick-toggle-has-menu {
+    min-width: auto;
+    max-width: auto;
+    min-height: 56px;
+    border-radius: 12px;
+}
+.quick-settings.norvi-qa-plate .quick-toggle { background-color: rgba(255, 255, 255, 0.08) !important; color: #ffffff !important; }
+.quick-settings.norvi-qa-plate .quick-toggle:hover,
+.quick-settings.norvi-qa-plate .quick-toggle:focus { background-color: rgba(255, 255, 255, 0.12) !important; }
+.quick-settings.norvi-qa-plate .quick-toggle:active { background-color: rgba(255, 255, 255, 0.16) !important; }
+.quick-settings.norvi-qa-plate .quick-toggle > StBoxLayout { spacing: 8px; padding: 0 8px; }
+.quick-settings.norvi-qa-plate .quick-toggle:ltr > StBoxLayout { padding-left: 8px; }
+.quick-settings.norvi-qa-plate .quick-toggle:rtl > StBoxLayout { padding-right: 8px; }
+.quick-settings.norvi-qa-plate .quick-toggle .quick-toggle-icon {
+    icon-size: 16px;
+    padding: 8px;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+}
+.quick-settings.norvi-qa-plate .quick-toggle:checked .quick-toggle-icon {
+    background-color: -st-accent-color;
+    color: -st-accent-fg-color;
+}
+.quick-settings.norvi-qa-plate .quick-toggle .quick-toggle-title { font-size: 14px; font-weight: 600; }
+.quick-settings.norvi-qa-plate .quick-toggle .quick-toggle-subtitle {
+    font-size: 12px;
+    font-weight: normal;
+    color: rgba(255, 255, 255, 0.70);
+}
+
+/* toggles with a pop-up: the outer item is the card, its two halves stay clear */
+.quick-settings.norvi-qa-plate .quick-toggle-has-menu { background-color: rgba(255, 255, 255, 0.08); }
+.quick-settings.norvi-qa-plate .quick-toggle-has-menu .quick-toggle,
+.quick-settings.norvi-qa-plate .quick-toggle-has-menu .quick-toggle:checked { background-color: transparent !important; min-height: 0; }
+.quick-settings.norvi-qa-plate .quick-toggle-has-menu .quick-toggle:ltr { border-radius: 12px 0 0 12px; }
+.quick-settings.norvi-qa-plate .quick-toggle-has-menu .quick-toggle:rtl { border-radius: 0 12px 12px 0; }
+.quick-settings.norvi-qa-plate .quick-toggle-has-menu .quick-toggle:hover,
+.quick-settings.norvi-qa-plate .quick-toggle-has-menu .quick-toggle:focus { background-color: rgba(255, 255, 255, 0.05) !important; }
+.quick-settings.norvi-qa-plate .quick-toggle-has-menu .quick-toggle:active { background-color: rgba(255, 255, 255, 0.09) !important; }
+.quick-settings.norvi-qa-plate .quick-toggle-has-menu .quick-toggle:ltr > StBoxLayout { padding-right: 2px; }
+.quick-settings.norvi-qa-plate .quick-toggle-has-menu .quick-toggle-menu-button,
+.quick-settings.norvi-qa-plate .quick-toggle-has-menu .quick-toggle-menu-button:checked {
+    padding: 0 8px;
+    background-color: transparent !important;
+    color: rgba(255, 255, 255, 0.78) !important;
+}
+.quick-settings.norvi-qa-plate .quick-toggle-has-menu .quick-toggle-menu-button:ltr { border-radius: 0 12px 12px 0; }
+.quick-settings.norvi-qa-plate .quick-toggle-has-menu .quick-toggle-menu-button:rtl { border-radius: 12px 0 0 12px; }
+.quick-settings.norvi-qa-plate .quick-toggle-has-menu .quick-toggle-menu-button:hover,
+.quick-settings.norvi-qa-plate .quick-toggle-has-menu .quick-toggle-menu-button:focus { background-color: rgba(255, 255, 255, 0.06) !important; }
+.quick-settings.norvi-qa-plate .quick-toggle-has-menu .quick-toggle-menu-button:active { background-color: rgba(255, 255, 255, 0.10) !important; }
+.quick-settings.norvi-qa-plate .quick-toggle-has-menu .quick-toggle-menu-button StIcon { icon-size: 12px; }
+.quick-settings.norvi-qa-plate .quick-toggle-has-menu .quick-toggle-separator,
+.quick-settings.norvi-qa-plate .quick-toggle-has-menu:checked .quick-toggle-separator {
+    width: 1px;
+    margin: 16px 0;
+    background-color: rgba(255, 255, 255, 0.10);
+}
+
+/* ---- pop-ups: GNOME's own toggle and slider submenus ----
+ * Blur My Shell already gives them a translucent white card; only the shape,
+ * header and rows change here. */
+.quick-toggle-menu.norvi-qa-submenu {
+    color: #ffffff;
+    border-radius: 16px;
+    padding: 6px;
+    margin: 8px 0 0;
+}
+.quick-toggle-menu.norvi-qa-submenu .header { padding: 6px 8px 8px; spacing-columns: 10px; spacing-rows: 2px; }
+.quick-toggle-menu.norvi-qa-submenu .header .icon {
+    icon-size: 16px;
+    padding: 8px;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.14);
+}
+.quick-toggle-menu.norvi-qa-submenu .header .icon.active {
+    background-color: -st-accent-color;
+    color: -st-accent-fg-color;
+}
+.quick-toggle-menu.norvi-qa-submenu .header .title { font-size: 14px; font-weight: 600; }
+.quick-toggle-menu.norvi-qa-submenu .header .subtitle { font-size: 12px; font-weight: normal; color: rgba(255, 255, 255, 0.70); }
+.quick-toggle-menu.norvi-qa-submenu .popup-menu-item { border-radius: 8px; padding: 6px 10px; font-size: 14px; }
+.quick-toggle-menu.norvi-qa-submenu .popup-menu-item:checked { border-radius: 8px !important; }
+.quick-toggle-menu.norvi-qa-submenu .popup-separator-menu-item .popup-separator-menu-item-separator {
+    background-color: rgba(255, 255, 255, 0.10);
+}

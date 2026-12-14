@@ -1,3 +1,11 @@
+norvi-os (1.6.0) resolute; urgency=medium
+
+  * Package Quick Access, the system menu beside the clock.
+  * Recommend Quick Access instead of the power-only system menu.
+  * Keep publishing the 1.5.0 window-glass component unchanged.
+
+ -- NorviTech <apt@globalentry.systems>  Mon, 14 Dec 2026 12:00:00 +0000
+
 norvi-os (1.5.1) resolute; urgency=medium
 
   * Package the clock, calendar, playback and notification panel.

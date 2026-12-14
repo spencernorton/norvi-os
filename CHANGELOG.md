@@ -4,7 +4,17 @@ All notable changes to NorviOS are documented here.
 
 ## Unreleased
 
+## 1.6.0 — 2026-12-14
+
+- Add Quick Access as a removable desktop component. A single button to the left of the clock replaces the status icons and opens GNOME's Quick Settings in the clock panel's column: output and microphone volume with their devices first, then Bluetooth, Night Light and Do Not Disturb. A dot on the button shows when a microphone, camera or screen share is in use. Settings can limit the sound menus to chosen devices and keep toggles that other extensions add.
+
+- Keep the weather, Quick Access and the clock together at the right end of the top bar, so application tray icons always appear to their left, and give every item there the same spacing.
+
+- Recommend Quick Access instead of the power-only system menu. Existing installations keep the power-only menu until it is removed.
+
 - Publish the rebuildable native Settings, desktop icon menu and icon service sources.
+
+- Keep publishing the 1.5.0 window-glass component unchanged.
 
 ## 1.5.1 — 2026-12-10
 

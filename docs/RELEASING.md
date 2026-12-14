@@ -33,9 +33,9 @@ under `## Unreleased` in the changelog until preparing a release.
 7. Verify download checksums and installation on a clean supported system.
    Update the website's guides and media when visible behavior changes.
 
-## Clock panel package
+## Clock panel and Quick Access packages
 
-Desktop release 1.5.1 ships the all-architecture metapackage and the independent clock-panel package. Both build from the tagged source archive with `dpkg-buildpackage -A -us -uc`. The upgrade test uses the published 1.5.0 window-glass package alongside these two packages.
+Desktop release 1.5.1 ships the all-architecture metapackage and the independent clock-panel package; release 1.6.0 adds the independent Quick Access package. They build from the tagged source archive with `dpkg-buildpackage -A -us -uc`. Releases after 1.5.0 do not rebuild window glass: the upgrade test uses the published 1.5.0 window-glass package alongside the all-architecture packages.
 
 ## Rebuild the window-glass packages
 

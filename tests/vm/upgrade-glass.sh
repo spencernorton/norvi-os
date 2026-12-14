@@ -6,9 +6,11 @@ test "$(cat /sys/class/dmi/id/product_name)" = 'Norvi Acceptance'
 repo=/var/tmp/norvi-producer
 install -d -m755 "$repo"
 packages=(candidate.deb companion.deb)
-if [ -s clock-panel.deb ]; then
-    packages+=(clock-panel.deb)
-fi
+for optional in clock-panel.deb quick-access.deb; do
+    if [ -s "$optional" ]; then
+        packages+=("$optional")
+    fi
+done
 for file in "${packages[@]}"; do
     name=$(dpkg-deb -f "$file" Package)
     version=$(dpkg-deb -f "$file" Version)
@@ -42,6 +44,9 @@ LC_ALL=C apt -s upgrade > evidence/default-upgrade.txt 2>&1
 grep -Eq '^Inst norvi-window-glass(:amd64)? ' evidence/default-upgrade.txt
 if [ -s clock-panel.deb ]; then
     grep -Eq '^Inst gnome-shell-extension-norvi-notifications(:[a-z0-9-]+)? ' evidence/default-upgrade.txt
+fi
+if [ -s quick-access.deb ]; then
+    grep -Eq '^Inst gnome-shell-extension-norvi-quick-access(:[a-z0-9-]+)? ' evidence/default-upgrade.txt
 fi
 
 # Apply the same upgrade policy to the producer's candidates in this guest.
