@@ -89,7 +89,8 @@ async function checkQuickAccess() {
     check(Math.abs(x + sheet.width - right) <= 2 && Math.abs(y - (area.y + 8 * scale)) <= 2 &&
         Math.abs(sheet.width - 392 * scale) <= 2,
         `Quick Access did not open in the clock panel column: ${x},${y} ${sheet.width}`);
-    check(!qs._system?.quickSettingsItems?.[0]?.visible, 'The system row is still shown');
+    // Items outside Quick Access keep their own visibility but are not on screen.
+    check(!qs._system?.quickSettingsItems?.[0]?.mapped, 'The system row is still shown');
     qs.menu.close();
     await wait(180);
     console.log('NORVI-SESSION quick access loaded from the system package and opened beside the clock');

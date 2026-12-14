@@ -28,6 +28,12 @@ const SETUP_TIMEOUT_MS = 15000;
 // The microphone is read from the input slider instead (see _micLive).
 const PRIVACY_INDICATORS = ['_remoteAccess', '_camera', '_location'];
 
+// Quick Settings item visibility is owned by each item's own logic (brightness,
+// for example, rebuilds its menu only while visible), so items outside the
+// Quick Access set are never hidden. They are parked in a hidden holder outside
+// the grid instead, still updating themselves, and return with their column
+// span on disable.
+
 // The label GNOME's sound menus show for a device.
 function deviceLabel(device) {
     const {description, origin} = device;
@@ -119,7 +125,7 @@ export default class NorviQuickAccess extends Extension {
         this._menu = qs.menu;
         this._grid = qs.menu._grid;
         this._placeholder = this._grid.layout_manager?._overlay ?? null;
-        this._hidden = new Map();
+        this._parked = new Map();
         this._renamed = new Map();
         this._extras = [];
         this._trailingOrigin = new Map();
@@ -141,6 +147,20 @@ export default class NorviQuickAccess extends Extension {
             dnd: qs._doNotDisturb?.quickSettingsItems?.[0] ?? null,
         };
         this._originalOrder = this._grid.get_children();
+        this._holder = new St.Widget({visible: false});
+        this._menu.box.add_child(this._holder);
+        // GNOME inserts other extensions' items before its background-apps
+        // item, which may be parked; insert those at the end of the grid then.
+        const menu = this._menu;
+        const insertItemBefore = menu.insertItemBefore;
+        menu.insertItemBefore = (item, sibling, colSpan = 1) => {
+            if (sibling && sibling.get_parent() !== this._grid)
+                sibling = null;
+            if (sibling)
+                insertItemBefore.call(menu, item, sibling, colSpan);
+            else
+                menu.addItem(item, colSpan);
+        };
 
         this._rule = new St.Widget({style_class: 'norvi-qa-rule', x_expand: true});
         this._menu.addItem(this._rule, 2);
@@ -173,9 +193,13 @@ export default class NorviQuickAccess extends Extension {
             this._applyTitle(toggle);
         for (const child of this._grid.get_children())
             this._adopt(child);
+        this._parkPending();
+        // Items added later are parked just before the next frame, after the
+        // adding code (QuickSettingsMenu sets the column span) has finished.
         this._grid.connectObject('child-added', (_grid, child) => {
             this._adopt(child);
             this._order();
+            this._queuePark();
         }, this);
         this._order();
         this._styleSubmenus();
@@ -279,8 +303,10 @@ export default class NorviQuickAccess extends Extension {
             .filter(actor => actor?.get_parent() === box);
         const children = box.get_children();
         for (const actor of group) {
-            if (!this._trailingOrigin.has(actor))
+            if (!this._trailingOrigin.has(actor)) {
                 this._trailingOrigin.set(actor, children.indexOf(actor));
+                actor.connectObject('destroy', () => this._trailingOrigin?.delete(actor), this);
+            }
         }
         const tail = children.slice(children.length - group.length);
         if (group.every((actor, i) => tail[i] === actor))
@@ -327,20 +353,46 @@ export default class NorviQuickAccess extends Extension {
             this._extras.push(child);
             this._applyTitle(child);
             child.menu?.box?.add_style_class_name('norvi-qa-submenu');
+            child.connectObject('destroy', () => this._forget(child), this);
         }
-        if (this._kept(child) || this._hidden.has(child))
+    }
+
+    // Grid children outside the Quick Access set.
+    _strays() {
+        return this._grid.get_children().filter(child =>
+            child !== this._placeholder && child !== this._rule && !this._kept(child));
+    }
+
+    _parkPending() {
+        const layout = this._grid.layout_manager;
+        for (const child of this._strays()) {
+            const span = layout.get_child_meta(this._grid, child)?.columnSpan ?? 1;
+            this._grid.remove_child(child);
+            this._holder.add_child(child);
+            this._parked.set(child, span);
+            child.connectObject('destroy', () => this._forget(child), this);
+        }
+    }
+
+    _queuePark() {
+        if (this._parkId)
             return;
-        this._hidden.set(child, child.visible);
-        child.connectObject(
-            'notify::visible', () => {
-                if (!child.visible)
-                    return;
-                this._hidden.set(child, true);
-                child.hide();
-            },
-            'destroy', () => this._hidden.delete(child),
-            this);
-        child.hide();
+        this._parkId = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
+            this._parkId = 0;
+            if (this._setupDone)
+                this._parkPending();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    // Drop every reference to an item its owner destroyed.
+    _forget(child) {
+        this._parked?.delete(child);
+        this._renamed?.delete(child);
+        if (this._extras)
+            this._extras = this._extras.filter(item => item !== child);
+        if (this._originalOrder)
+            this._originalOrder = this._originalOrder.filter(item => item !== child);
     }
 
     _order() {
@@ -488,6 +540,9 @@ export default class NorviQuickAccess extends Extension {
         if (this._placeId)
             global.compositor.get_laters().remove(this._placeId);
         this._placeId = 0;
+        if (this._parkId)
+            global.compositor.get_laters().remove(this._parkId);
+        this._parkId = 0;
 
         const qs = this._qs;
         this._qs = null;
@@ -506,12 +561,18 @@ export default class NorviQuickAccess extends Extension {
             indicator.disconnectObject(this);
         qs._indicators.disconnectObject(this);
 
-        // Sheet contents.
-        for (const [child, wasVisible] of this._hidden) {
+        // Sheet contents: parked items return with their own visibility.
+        const layout = this._grid.layout_manager;
+        for (const [child, span] of this._parked) {
             child.disconnectObject(this);
-            child.visible = wasVisible;
+            this._holder.remove_child(child);
+            this._grid.add_child(child);
+            layout.child_set_property(this._grid, child, 'column-span', span);
         }
-        this._hidden.clear();
+        this._parked.clear();
+        for (const child of this._extras)
+            child.disconnectObject(this);
+        delete this._menu.insertItemBefore;
         this._unfilterDevices(this._items.outSlider);
         this._unfilterDevices(this._items.inSlider);
         for (const record of this._deviceColumns)
@@ -529,6 +590,7 @@ export default class NorviQuickAccess extends Extension {
         for (const item of [it.outSlider, it.inSlider, it.bluetooth, ...this._extras])
             item?.menu?.box?.remove_style_class_name('norvi-qa-submenu');
         this._rule.destroy();
+        this._holder.destroy();
         const original = this._originalOrder.filter(child => child.get_parent() === this._grid);
         const later = this._grid.get_children().filter(child => !original.includes(child));
         for (const child of [...original, ...later])
@@ -544,13 +606,16 @@ export default class NorviQuickAccess extends Extension {
         qs.accessible_name = this._accessibleName;
         const box = Main.panel._rightBox;
         const origins = [...this._trailingOrigin].sort((a, b) => a[1] - b[1]);
+        for (const [actor] of origins)
+            actor.disconnectObject(this);
         for (const [actor, index] of origins) {
             if (index >= 0 && actor.get_parent() === box)
                 box.set_child_at_index(actor, Math.min(index, box.get_n_children() - 1));
         }
 
         this._items = null;
-        this._hidden = null;
+        this._parked = null;
+        this._holder = null;
         this._renamed = null;
         this._extras = null;
         this._trailingOrigin = null;
