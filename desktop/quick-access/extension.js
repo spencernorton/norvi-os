@@ -127,6 +127,12 @@ export default class NorviQuickAccess extends Extension {
         this._placeholder = this._grid.layout_manager?._overlay ?? null;
         this._parked = new Map();
         this._renamed = new Map();
+        this._overrides = [];
+        // Each setup gets its own token. A wrapper that another extension has
+        // since wrapped again cannot be removed, so every wrapper checks the
+        // token and passes straight through once its setup is gone.
+        const token = this._token = {};
+        this._active = () => this._token === token;
         this._extras = [];
         this._trailingOrigin = new Map();
         this._setupDone = true;
@@ -152,15 +158,13 @@ export default class NorviQuickAccess extends Extension {
         // GNOME inserts other extensions' items before its background-apps
         // item, which may be parked; insert those at the end of the grid then.
         const menu = this._menu;
-        const insertItemBefore = menu.insertItemBefore;
-        menu.insertItemBefore = (item, sibling, colSpan = 1) => {
-            if (sibling && sibling.get_parent() !== this._grid)
-                sibling = null;
-            if (sibling)
-                insertItemBefore.call(menu, item, sibling, colSpan);
-            else
-                menu.addItem(item, colSpan);
-        };
+        const grid = this._grid;
+        const active = this._active;
+        this._override(menu, 'insertItemBefore', insertItemBefore => function (item, sibling, colSpan = 1) {
+            if (active() && sibling && sibling.get_parent() !== grid)
+                return this.addItem(item, colSpan);
+            return insertItemBefore.call(this, item, sibling, colSpan);
+        });
 
         this._rule = new St.Widget({style_class: 'norvi-qa-rule', x_expand: true});
         this._menu.addItem(this._rule, 2);
@@ -179,13 +183,12 @@ export default class NorviQuickAccess extends Extension {
         this._filterDevices(this._items.inSlider, 'input');
 
         // The microphone slider normally shows only while an app records.
-        // Quick Access always shows it; the instance override shadows the
-        // prototype method and is deleted again on disable.
+        // Quick Access always shows it.
         const inSlider = this._items.inSlider;
         if (typeof inSlider._sync === 'function' && typeof inSlider._shouldBeVisible === 'function') {
-            inSlider._shouldBeVisible = function () {
-                return this._stream != null;
-            };
+            this._override(inSlider, '_shouldBeVisible', shouldBeVisible => function () {
+                return active() ? this._stream != null : shouldBeVisible.call(this);
+            });
             inSlider._sync();
         }
 
@@ -432,31 +435,48 @@ export default class NorviQuickAccess extends Extension {
     _filterDevices(slider, kind) {
         if (typeof slider?._sync !== 'function' || !(slider._deviceItems instanceof Map))
             return;
-        const base = slider._sync;
         const allowed = device => this._deviceAllowed(kind, device);
-        slider._sync = function () {
-            base.call(this);
-            const active = this._stream ? this._control.lookup_device_from_stream(this._stream) : null;
-            const activeId = active?.get_id();
+        const active = this._active;
+        this._override(slider, '_sync', sync => function () {
+            sync.call(this);
+            if (!active())
+                return;
+            const current = this._stream ? this._control.lookup_device_from_stream(this._stream) : null;
+            const currentId = current?.get_id();
             let shown = 0;
             for (const [id, item] of this._deviceItems) {
                 const device = this._lookupDevice(id);
-                item.visible = id === activeId || (!!device && allowed(device));
+                item.visible = id === currentId || (!!device && allowed(device));
                 if (item.visible)
                     shown++;
             }
             this.menuEnabled = shown > 1;
-        };
+        });
         slider._sync();
     }
 
-    _unfilterDevices(slider) {
-        if (!slider || !Object.hasOwn(slider, '_sync'))
-            return;
-        delete slider._sync;
-        for (const item of slider._deviceItems.values())
-            item.visible = true;
-        slider._sync();
+    // Replace object[name] with make(previous) and record how to undo it.
+    _override(object, name, make) {
+        const had = Object.hasOwn(object, name);
+        const previous = object[name];
+        const replacement = make(previous);
+        object[name] = replacement;
+        this._overrides.push({object, name, had, previous, replacement});
+    }
+
+    // Put back what each override replaced, unless something has since
+    // wrapped it again; that wrapper keeps working because ours now passes
+    // straight through.
+    _restoreOverrides() {
+        for (const {object, name, had, previous, replacement} of this._overrides.reverse()) {
+            if (object[name] !== replacement)
+                continue;
+            if (had)
+                object[name] = previous;
+            else
+                delete object[name];
+        }
+        this._overrides = [];
     }
 
     // One line under a slider: an optional "In use:" prefix, then the device.
@@ -572,17 +592,16 @@ export default class NorviQuickAccess extends Extension {
         this._parked.clear();
         for (const child of this._extras)
             child.disconnectObject(this);
-        delete this._menu.insertItemBefore;
-        this._unfilterDevices(this._items.outSlider);
-        this._unfilterDevices(this._items.inSlider);
+        this._token = null;
+        this._restoreOverrides();
+        for (const slider of [this._items.outSlider, this._items.inSlider]) {
+            for (const item of slider?._deviceItems?.values() ?? [])
+                item.visible = true;
+            slider?._sync?.();
+        }
         for (const record of this._deviceColumns)
             this._detachDevice(record);
         this._deviceColumns = [];
-        const inSlider = this._items.inSlider;
-        if (Object.hasOwn(inSlider, '_shouldBeVisible')) {
-            delete inSlider._shouldBeVisible;
-            inSlider._sync?.();
-        }
         for (const [toggle, title] of this._renamed)
             toggle.title = title;
         this._renamed.clear();
