@@ -1,0 +1,14 @@
+{
+  "uuid": "norvi-quick-access@norvi.local",
+  "name": "Norvi Quick Access",
+  "description": "GNOME Quick Settings as a NorviOS sheet: a button to the left of the clock opens sound, Bluetooth, Night Light and Do Not Disturb in the clock panel's column. Keeps other extensions' toggles working and can trim the sound device menus.",
+  "shell-version": [
+    "50"
+  ],
+  "session-modes": [
+    "user"
+  ],
+  "settings-schema": "org.gnome.shell.extensions.norvi-quick-access",
+  "url": "https://github.com/spencernorton/norvi-os",
+  "version": 1
+}

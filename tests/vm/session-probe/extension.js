@@ -5,6 +5,7 @@ import GObject from 'gi://GObject';
 import Clutter from 'gi://Clutter';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
+import St from 'gi://St';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {hasVisibleSurface, waitForVisibleSurface} from './visible-surface.js';
@@ -58,6 +59,40 @@ async function checkClockPanel() {
     button.menu.close();
     move(monitor.x + 200, monitor.y + 200);
     console.log('NORVI-SESSION clock panel loaded from the system package and opened from both entry points');
+}
+
+async function checkQuickAccess() {
+    const uuid = 'norvi-quick-access@norvi.local';
+    const location = `/usr/share/gnome-shell/extensions/${uuid}`;
+    const extension = Main.extensionManager.lookup(uuid);
+    check(extension?.state === 1 && extension.path === location, 'Packaged Quick Access failed to load');
+    const qs = Main.panel.statusArea.quickSettings;
+    const clock = Main.panel.statusArea.dateMenu;
+    const box = Main.panel._rightBox;
+    const order = box.get_children();
+    // The clock may sit in the centre box; Quick Access then ends the right box.
+    const expected = clock.container.get_parent() === box
+        ? [qs.container, clock.container] : [qs.container];
+    check(expected.every((actor, i) => order.at(i - expected.length) === actor),
+        'Quick Access is not at the right end of the top bar, directly before the clock');
+    check(qs.get_first_child()?.has_style_class_name('norvi-qa-glyph') && !qs._indicators.visible,
+        'The Quick Access button did not replace the status icons');
+    qs.menu.open();
+    await wait(500);
+    // The menu actor sits at the stage origin; its box pointer carries the sheet.
+    const sheet = qs.menu._boxPointer;
+    const x = qs.menu.actor.x + sheet.x;
+    const y = qs.menu.actor.y + sheet.y;
+    const area = Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.findIndexForActor(qs));
+    const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+    const right = area.x + area.width - 8 * scale;
+    check(Math.abs(x + sheet.width - right) <= 2 && Math.abs(y - (area.y + 8 * scale)) <= 2 &&
+        Math.abs(sheet.width - 392 * scale) <= 2,
+        `Quick Access did not open in the clock panel column: ${x},${y} ${sheet.width}`);
+    check(!qs._system?.quickSettingsItems?.[0]?.visible, 'The system row is still shown');
+    qs.menu.close();
+    await wait(180);
+    console.log('NORVI-SESSION quick access loaded from the system package and opened beside the clock');
 }
 
 function checkPackagedLoader(selection) {
@@ -115,7 +150,7 @@ export default class Acceptance extends Extension {
             checkPackagedLoader(selection);
         const uuids = [
             'xdock@spencercnorton.github.io', 'workspace-bar@spencercnorton.github.io',
-            'transparent-top-bar@spencercnorton.github.io', 'power-only-quicksettings@spencercnorton.github.io',
+            'transparent-top-bar@spencercnorton.github.io', 'norvi-quick-access@norvi.local',
             'lock-screen-suite@spencercnorton.github.io', 'wallpaper-suite@spencercnorton.github.io',
             'xnote-placement@spencercnorton.github.io',
         ];
@@ -152,6 +187,7 @@ export default class Acceptance extends Extension {
         Main.overview.hide();
         await wait(500);
         await checkClockPanel();
+        await checkQuickAccess();
         Main.panel.statusArea.quickSettings.menu.open();
         await wait(500);
         check(Main.panel.statusArea.quickSettings.menu.isOpen, 'Quick Settings did not open');

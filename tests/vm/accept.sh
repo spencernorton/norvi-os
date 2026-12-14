@@ -87,6 +87,11 @@ if grep -Fxq 'gnome-shell-extension-norvi-notifications' <<< "$recommends"; then
     test -f /usr/share/gnome-shell/extensions/norvi-notifications@norvi.local/clockPanel.js
     gsettings list-keys org.gnome.shell.extensions.norvi-notifications | grep -Fxq banner-position
 fi
+if grep -Fxq 'gnome-shell-extension-norvi-quick-access' <<< "$recommends"; then
+    test "$(dpkg-query -W -f='${db:Status-Status}' gnome-shell-extension-norvi-quick-access)" = installed
+    test -f /usr/share/gnome-shell/extensions/norvi-quick-access@norvi.local/icons/norvi-quick-access-symbolic.svg
+    gsettings list-keys org.gnome.shell.extensions.norvi-quick-access | grep -Fxq output-devices
+fi
 test ! -s evidence/dpkg-verify.txt
 systemctl start gdm3
 systemctl is-active --quiet gdm3

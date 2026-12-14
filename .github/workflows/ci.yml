@@ -55,6 +55,10 @@ jobs:
         run: |
           for module in desktop/clock-panel/*.js; do node --input-type=module --check < "$module"; done
           glib-compile-schemas --strict --dry-run desktop/clock-panel/schemas
+      - name: Quick Access modules and settings schema
+        run: |
+          for module in desktop/quick-access/*.js; do node --input-type=module --check < "$module"; done
+          glib-compile-schemas --strict --dry-run desktop/quick-access/schemas
       - name: GTK stylesheets parse
         run: |
           python3 desktop/check_gtk_css.py
@@ -84,8 +88,8 @@ jobs:
           python3 desktop/window-glass/tests/check-installed.py "$NORVI_GLASS_TEST_EXTENSION"
           node --experimental-vm-modules --test desktop/window-glass/tests/norvi-glass.test.mjs
           mkdir -p dist/deb
-          # The panel release reuses the published window glass. It does not supersede it.
-          if [ "$(dpkg-parsechangelog -S Version)" = 1.5.1 ]; then
+          # Desktop releases after 1.5.0 reuse the published window glass. They do not supersede it.
+          if [ "$(dpkg-parsechangelog -S Version)" != 1.5.0 ]; then
             cp /tmp/one/*_all.deb dist/deb/
           else
             cp /tmp/one/*.deb dist/deb/
@@ -123,14 +127,15 @@ jobs:
           (cd candidate && sha256sum --check SHA256SUMS.txt)
           glass=(candidate/norvi-window-glass_*_amd64.deb)
           if [ ! -f "${glass[0]}" ]; then
-            # 1.5.1 keeps the published glass component and qualifies its exact bytes.
-            test -f candidate/norvi-os_1.5.1_all.deb
+            # Releases after 1.5.0 keep the published glass component and qualify its exact bytes.
+            test -n "$(find candidate -name 'norvi-os_*_all.deb' ! -name 'norvi-os_1.5.0_all.deb')"
             glass=("$RUNNER_TEMP/glass.deb")
             curl -fsSL --retry 3 https://github.com/spencernorton/norvi-os/releases/download/v1.5.0/norvi-window-glass_1.5.0_amd64.deb -o "${glass[0]}"
             echo "ca909b0d8114d530075e8809ac416171f6da6d2705b668b15794b14170c748ab  ${glass[0]}" | sha256sum -c -
           fi
           python3 tests/vm/run.py --candidate candidate/norvi-os_*_all.deb --companion "${glass[0]}" \
-            --clock-panel candidate/gnome-shell-extension-norvi-notifications_*_all.deb --out vm-evidence
+            --clock-panel candidate/gnome-shell-extension-norvi-notifications_*_all.deb \
+            --quick-access candidate/gnome-shell-extension-norvi-quick-access_*_all.deb --out vm-evidence
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

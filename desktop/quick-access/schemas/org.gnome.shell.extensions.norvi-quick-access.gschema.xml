@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.norvi-quick-access" path="/org/gnome/shell/extensions/norvi-quick-access/">
+    <key name="output-devices" type="as">
+      <default>[]</default>
+      <summary>Sound outputs to offer</summary>
+      <description>Text to look for in an output's name as the sound menu shows it, for example "Analog Output – USB Audio". Outputs that match are offered in the output menu. When the list is empty, every output is offered. The output in use is always listed.</description>
+    </key>
+    <key name="input-devices" type="as">
+      <default>[]</default>
+      <summary>Sound inputs to offer</summary>
+      <description>Text to look for in an input's name as the sound menu shows it, for example "Input 1 Mic – USB Audio". When the list is empty, every input is offered. The input in use is always listed.</description>
+    </key>
+    <key name="bluetooth-outputs" type="b">
+      <default>true</default>
+      <summary>Offer Bluetooth headphones</summary>
+      <description>When output-devices is not empty, also offer any connected Bluetooth audio output.</description>
+    </key>
+    <key name="extra-toggles" type="as">
+      <default>[]</default>
+      <summary>Other toggles to keep</summary>
+      <description>Titles of Quick Settings toggles added by other extensions that stay in the sheet, in this order, after Bluetooth. Bluetooth, Night Light and Do Not Disturb are always kept.</description>
+    </key>
+    <key name="toggle-titles" type="a{ss}">
+      <default>{}</default>
+      <summary>Titles to show for kept toggles</summary>
+      <description>Maps a kept toggle's own title to the title shown in the sheet, for example a shorter name.</description>
+    </key>
+    <key name="trailing-items" type="as">
+      <default>['quickSettings', 'dateMenu']</default>
+      <summary>Top bar items at the far right</summary>
+      <description>Top bar status area names kept, in this order, at the right end of the top bar. An extension's indicator is usually named by its UUID, so a weather indicator can join the group ahead of Quick Access. Everything else in the right half, such as application tray icons, stays to their left. Items that are not present are skipped.</description>
+    </key>
+  </schema>
+</schemalist>

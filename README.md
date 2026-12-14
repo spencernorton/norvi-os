@@ -85,7 +85,7 @@ they are, so nothing on this page is a mystery.
 | The weather in the top bar and its forecast panel | GEweather | NorviTech fork of [SimpleWeather](https://github.com/romanlefler/SimpleWeather) |
 | Calendar, playback and notification history along the right edge | Norvi Clock Panel | Included in the NorviOS desktop packages |
 | The clock on the right of the top bar | Move Clock | [Third-party](https://extensions.gnome.org/extension/2/move-clock/), unchanged |
-| A system menu that shows only the power button | [Power Only Quick Settings](https://github.com/spencernorton/power-only-quicksettings) | NorviTech, *published* |
+| Sound, Bluetooth, Night Light and Do Not Disturb in a sheet opened from beside the clock | Norvi Quick Access | Included in the NorviOS desktop packages; replaces [Power Only Quick Settings](https://github.com/spencernorton/power-only-quicksettings) |
 | The large clock and weather on the lock screen | [Lock Screen Suite](https://github.com/spencernorton/lock-screen-suite) | NorviTech, *published* |
 | Per-monitor wallpapers and rotation | [Wallpaper Suite](https://github.com/spencernorton/wallpaper-suite) | NorviTech, *published* |
 | Sticky notes that come back where you left them | [XNote](https://github.com/spencernorton/xnote) and [XNote Placement](https://github.com/spencernorton/xnote-placement) | NorviTech, *published* |
@@ -148,8 +148,8 @@ repository:
    ```
 
    `norvi-os` is a metapackage. It recommends the desktop components and apps —
-   XDock, gnome-rounded-blur, Workspace Bar, Transparent Top Bar (Auto), Power
-   Only Quick Settings, Lock Screen Suite, Wallpaper Suite, XNote with XNote
+   XDock, gnome-rounded-blur, Workspace Bar, Transparent Top Bar (Auto), Norvi
+   Quick Access, Lock Screen Suite, Wallpaper Suite, XNote with XNote
    Placement, SnipSnap, Timecrate and the window-glass engine — and suggests
    Helios. Each component updates independently and can be removed individually.
 
@@ -170,6 +170,41 @@ Enable **Norvi Notifications** to open the panel from the top-bar clock or by re
 ```bash
 sudo apt install gnome-shell-extension-norvi-notifications
 gnome-extensions enable norvi-notifications@norvi.local
+```
+
+Enable **Norvi Quick Access** for a single button to the left of the clock in
+place of the status icons. It opens GNOME's Quick Settings in the clock
+panel's column: output and microphone volume with their devices, then
+Bluetooth, Night Light and Do Not Disturb. A dot on the button shows when a
+microphone, camera or screen share is in use. It replaces Power Only Quick
+Settings, so turn that off.
+
+```bash
+sudo apt install gnome-shell-extension-norvi-quick-access
+gnome-extensions disable power-only-quicksettings@spencercnorton.github.io
+gnome-extensions enable norvi-quick-access@norvi.local
+```
+
+To offer only some sound devices, list text from their names as the sound
+menu shows them. Connected Bluetooth headphones are still offered, and the
+device in use is always listed. To keep a toggle that another extension adds,
+name its title.
+
+```bash
+gsettings set org.gnome.shell.extensions.norvi-quick-access output-devices "['Analog Output – USB Audio']"
+gsettings set org.gnome.shell.extensions.norvi-quick-access input-devices "['Input 1 Mic – USB Audio']"
+gsettings set org.gnome.shell.extensions.norvi-quick-access extra-toggles "['Game Mode']"
+```
+
+To keep another top-bar item, such as the weather, in the group at the right
+end, put its status area name, usually its extension UUID, ahead of
+`quickSettings` in `trailing-items`.
+
+Application tray icons use the same spacing as the rest of the clock group
+when AppIndicator's compact mode is off.
+
+```bash
+gsettings set org.gnome.shell.extensions.appindicator compact-mode-enabled false
 ```
 
 To enable window glass from a terminal, run the following command.

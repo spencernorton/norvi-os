@@ -108,7 +108,7 @@ Recommends:
  gnome-rounded-blur (>= 2.0.0),
  gnome-shell-extension-lock-screen-suite,
  gnome-shell-extension-norvi-notifications,
- gnome-shell-extension-power-only-quicksettings,
+ gnome-shell-extension-norvi-quick-access,
  gnome-shell-extension-transparent-top-bar,
  gnome-shell-extension-workspace-bar (>= 1.0.4),
  gnome-shell-extension-xdock (>= 2.4.0),
@@ -122,7 +122,7 @@ Suggests:
 Description: NorviOS desktop components and apps for Ubuntu
  Installs the NorviOS desktop for GNOME 50 on Ubuntu 26.04 from the NorviTech
  APT repository: the dock, the workspace bar, the transparent top bar, rounded
- blur, the power-only system menu, the lock screen and wallpaper extensions,
+ blur, the Quick Access system menu, the lock screen and wallpaper extensions,
  XNote sticky notes with their placement extension, SnipSnap screenshots and
  the Timecrate backup app.
  .
@@ -156,3 +156,16 @@ Description: Calendar, media and notifications for the GNOME clock menu
  upper-right corner. The panel shows the native calendar, current media
  controls and grouped notifications. Settings control banner position and
  timeout. Per-application policies govern notification history.
+
+Package: gnome-shell-extension-norvi-quick-access
+Architecture: all
+Section: gnome
+Depends: ${misc:Depends}, gnome-shell (>= 50~), gnome-shell (<< 51~)
+Recommends: norvi-archive-keyring
+Description: Sound, Bluetooth and display toggles beside the GNOME clock
+ Replaces the top-bar system menu with a button to the left of the clock.
+ It opens GNOME's own Quick Settings as a sheet in the clock panel's column:
+ output and microphone volume with their devices first, then Bluetooth,
+ Night Light and Do Not Disturb. Toggles added by other extensions can be
+ kept, and the sound menus can be limited to chosen devices. Application
+ tray icons stay to the left of the clock group.
