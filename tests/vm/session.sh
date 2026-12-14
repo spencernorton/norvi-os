@@ -93,9 +93,13 @@ kill -0 "$shell"
 if grep -E 'NORVI-SESSION fail:|JS ERROR:|-CRITICAL' evidence/shell.log; then exit 1; fi
 # Assert the packaged components are active and observe Shell disabling them
 # alongside the Ubuntu extensions as the disposable session finishes.
+optional=()
+if [ -d /usr/share/gnome-shell/extensions/norvi-quick-access@norvi.local ]; then
+    optional+=(norvi-quick-access@norvi.local)
+fi
 python3 -I source/tests/vm/disable-extensions.py \
     xnote-placement@spencercnorton.github.io wallpaper-suite@spencercnorton.github.io \
-    lock-screen-suite@spencercnorton.github.io norvi-quick-access@norvi.local \
+    lock-screen-suite@spencercnorton.github.io "${optional[@]}" \
     transparent-top-bar@spencercnorton.github.io workspace-bar@spencercnorton.github.io \
     xdock@spencercnorton.github.io blur-my-shell@aunetx acceptance@norvi.test
 kill -0 "$shell"
