@@ -4,6 +4,8 @@ All notable changes to NorviOS are documented here.
 
 ## Unreleased
 
+- Clean-VM acceptance checks Quick Access when the tested archive provides it, so the same harness qualifies archives before and after 1.6.0.
+
 ## 1.6.0 — 2026-12-14
 
 - Add Quick Access as a removable desktop component. A single button to the left of the clock replaces the status icons and opens GNOME's Quick Settings in the clock panel's column: output and microphone volume with their devices first, then Bluetooth, Night Light and Do Not Disturb. A dot on the button shows when a microphone, camera or screen share is in use. Settings can limit the sound menus to chosen devices and keep toggles that other extensions add.

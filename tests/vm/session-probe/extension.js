@@ -64,6 +64,8 @@ async function checkClockPanel() {
 async function checkQuickAccess() {
     const uuid = 'norvi-quick-access@norvi.local';
     const location = `/usr/share/gnome-shell/extensions/${uuid}`;
+    if (!GLib.file_test(location, GLib.FileTest.IS_DIR))
+        return; // Archives before 1.6.0 do not provide Quick Access.
     const extension = Main.extensionManager.lookup(uuid);
     check(extension?.state === 1 && extension.path === location, 'Packaged Quick Access failed to load');
     const qs = Main.panel.statusArea.quickSettings;
@@ -151,7 +153,7 @@ export default class Acceptance extends Extension {
             checkPackagedLoader(selection);
         const uuids = [
             'xdock@spencercnorton.github.io', 'workspace-bar@spencercnorton.github.io',
-            'transparent-top-bar@spencercnorton.github.io', 'norvi-quick-access@norvi.local',
+            'transparent-top-bar@spencercnorton.github.io',
             'lock-screen-suite@spencercnorton.github.io', 'wallpaper-suite@spencercnorton.github.io',
             'xnote-placement@spencercnorton.github.io',
         ];
