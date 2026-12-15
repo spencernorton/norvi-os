@@ -15,7 +15,7 @@ extension = parser.parse_args().extension.resolve()
 base = {name: digest for digest, name in
         (line.split('  ', 1) for line in (HERE / 'upstream.sha256').read_text().splitlines())}
 modules = {p.relative_to(HERE / 'modules').as_posix(): p for p in (HERE / 'modules').rglob('*.js')}
-assert len(modules) == 5
+assert len(modules) == 8
 for name in base.keys() | modules.keys():
     data = (extension / name).read_bytes()
     expected = hashlib.sha256(modules[name].read_bytes()).hexdigest() if name in modules else base[name]

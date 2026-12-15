@@ -344,3 +344,183 @@ test('legacy notice recognizes native cache metadata without loading the composi
         }
     }
 });
+
+test('popup blur geometry signals sync before paint without starving on idle', async () => {
+    const laters = [];
+    const removed = [];
+    const global = {
+        compositor: {
+            get_laters: () => ({
+                add(type, cb) {
+                    const id = laters.length + 1;
+                    laters.push({id, type, cb});
+                    return id;
+                },
+                remove(id) { removed.push(id); },
+            }),
+        },
+    };
+    const {Connections} = await gjs('../../conveniences/connections.js',
+        {'gi://GObject': {default: {signal_handler_is_connected: () => true}}}, global);
+    class Widget extends Emitter { visible = true; mapped = true; }
+    const {PopupBlurSurfaceSignals} = await gjs('../popup/surface/signals.js', {
+        'gi://GLib': {default: {SOURCE_REMOVE: false}},
+        'gi://Meta': {default: {LaterType: {IDLE: 1, BEFORE_REDRAW: 2}}},
+        'gi://St': {default: {Widget}},
+        '../../../conveniences/connections.js': {Connections},
+    }, global);
+
+    let geometrySyncs = 0, queuedUpdates = 0, hides = 0;
+    const surface = {
+        is_heavy_surface: () => false,
+        queue_geometry_sync: () => { geometrySyncs++; },
+        queue_update: () => { queuedUpdates++; },
+        hide_surface: () => { hides++; },
+    };
+    const signals = new PopupBlurSurfaceSignals(surface);
+    const target = new Widget();
+    signals.connect_actor(target);
+
+    // Repeated allocation/size updates route directly to before-paint sync, not idle.
+    for (const sig of ['notify::allocation', 'notify::width', 'notify::height', 'notify::size'])
+        target.emit(sig);
+    assert.deepEqual([geometrySyncs, queuedUpdates, laters.length, hides], [4, 0, 0, 0]);
+
+    // Repeated style-changed signals coalesce onto one idle callback without cancelling it.
+    target.emit('style-changed');
+    target.emit('style-changed');
+    assert.deepEqual([laters.length, removed.length], [1, 0]);
+    laters[0].cb();
+    assert.equal(queuedUpdates, 1);
+
+    // Hiding still cancels pending idle and hides immediately.
+    target.emit('style-changed');
+    target.visible = false;
+    target.emit('notify::visible');
+    assert.deepEqual([hides, removed.length], [1, 1]);
+    signals.destroy();
+});
+
+test('popup blur skips descendant transition scans for full-geometry surfaces', async () => {
+    const {PopupBlurSurfaceTransitions} = await gjs('../popup/surface/transitions.js', {}, {});
+    let descendantReads = 0;
+    const makeActor = (parent, children = []) => ({
+        get_parent: () => parent,
+        get_children: () => {
+            if (children.length)
+                descendantReads++;
+            return children;
+        },
+        get_transition: () => null,
+    });
+    const parent = makeActor(null);
+    const child = makeActor(null);
+    const target = makeActor(parent, [child]);
+    child.get_parent = () => target;
+
+    const fullSurface = {
+        parent, target, root_actor: target,
+        is_quick_settings: () => false,
+        uses_full_actor_geometry: () => true,
+    };
+    const fullTransitions = new PopupBlurSurfaceTransitions(fullSurface);
+    fullTransitions.complete_state(fullTransitions.get_state());
+    assert.equal(descendantReads, 0);
+
+    const contentSurface = {
+        parent, target, root_actor: target,
+        is_quick_settings: () => false,
+        uses_full_actor_geometry: () => false,
+    };
+    const contentTransitions = new PopupBlurSurfaceTransitions(contentSurface);
+    contentTransitions.complete_state(contentTransitions.get_state());
+    assert.ok(descendantReads > 0);
+});
+
+test('popup blur surface disconnects before-paint sync on update, hide and destroy', async () => {
+    const stage = new Emitter();
+    const laters = [];
+    const global = {
+        stage,
+        compositor: {
+            get_laters: () => ({
+                add(type, cb) {
+                    const id = laters.length + 1;
+                    laters.push({id, type, cb});
+                    return id;
+                },
+                remove() {},
+            }),
+        },
+    };
+    const idleCallbacks = [];
+    const {PopupBlurSurface} = await gjs('../popup/surface/blur_surface.js', {
+        'gi://GLib': {default: {
+            PRIORITY_DEFAULT_IDLE: 200,
+            SOURCE_REMOVE: false,
+            idle_add: (_p, cb) => { idleCallbacks.push(cb); return idleCallbacks.length; },
+            source_remove: () => {},
+        }},
+        'gi://Meta': {default: {LaterType: {BEFORE_REDRAW: 2}}},
+        '../../../render/dynamic_surface.js': {DynamicPipeline: class {}},
+        '../actors.js': {has_any_style_class: () => false, has_style_class: () => false},
+        './fade.js': {PopupBlurSurfaceFade: class { get_opacity() { return 255; } }},
+        './placement.js': {PopupBlurSurfacePlacement: class {
+            ready = true;
+            offscreen = false;
+            get_surface_geometry() { return {x: 10, y: 20, width: 300, height: 200}; }
+            has_surface_geometry_changed() { return true; }
+            has_valid_geometry() { return true; }
+            update_surface_geometry() { return true; }
+            prepare_visible_geometry() { return true; }
+            hide() { this.ready = false; }
+        }},
+        './signals.js': {PopupBlurSurfaceSignals: class { destroy() {} }},
+        './style.js': {PopupBlurSurfaceStyle: class { restore_target_style() {} }},
+        './transitions.js': {PopupBlurSurfaceTransitions: class {
+            get_state() { return {running: false, geometry: false}; }
+            complete_state(s) { return s; }
+        }},
+        '../static_actor.js': {PopupBlurStaticActor: class {}},
+        './stack.js': {getSurfaceSibling: () => null, registerSurface: () => {}, unregisterSurface: () => {}},
+    }, global);
+
+    const actor = {
+        visible: true, mapped: true, opacity: 255,
+        show() { this.visible = true; },
+        hide() { this.visible = false; },
+        get_parent() { return parent; },
+        get_first_child() { return this; },
+        destroy() {},
+    };
+    const parent = {
+        get_first_child: () => actor,
+        set_child_below_sibling() {},
+    };
+    const target = {visible: true, mapped: true};
+    const surface = new PopupBlurSurface(
+        {popup: {STATIC_BLUR: false}}, {}, target, target, parent, null, {property: 'CORNER_RADIUS'}, () => {}
+    );
+    surface.actor = actor;
+    surface.blur_actor = actor;
+    surface.pipeline = {opacityFactor: 1, set_opacity_factor() {}, repaint_effect() {}, destroy() {}};
+
+    // Queueing twice connects only one before-paint handler; painting updates once and skips idle repaint.
+    surface.queue_geometry_sync();
+    surface.queue_geometry_sync();
+    assert.equal(stage.handlers.size, 1);
+    stage.emit('before-paint');
+    assert.equal(stage.handlers.size, 0);
+    assert.equal(idleCallbacks.length, 0);
+
+    // Hide and destroy clean up any armed before-paint handler.
+    surface.queue_geometry_sync();
+    assert.equal(stage.handlers.size, 1);
+    surface.hide_surface();
+    assert.equal(stage.handlers.size, 0);
+    surface.placement.ready = true;
+    surface.queue_geometry_sync();
+    assert.equal(stage.handlers.size, 1);
+    surface.destroy();
+    assert.equal(stage.handlers.size, 0);
+});
