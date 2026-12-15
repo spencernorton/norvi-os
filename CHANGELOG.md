@@ -4,6 +4,7 @@ All notable changes to NorviOS are documented here.
 
 ## Unreleased
 
+- Sync dynamic popup blur surfaces before paint on allocation and size changes and skip descendant transition scans on full-geometry popups, so resizing popups keeps the blur locked to the menu frame by frame.
 - Clean-VM acceptance checks Quick Access when the tested archive provides it, so the same harness qualifies archives before and after 1.6.0.
 
 ## 1.6.0 — 2026-12-14
