@@ -8,6 +8,7 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import {hasVisibleSurface, waitForVisibleSurface} from './visible-surface.js';
 
 const wait = ms => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
@@ -96,6 +97,52 @@ async function checkQuickAccess() {
     qs.menu.close();
     await wait(180);
     console.log('NORVI-SESSION quick access loaded from the system package and opened beside the clock');
+    // Quick Access 2 keeps the right end still while notifications go unseen.
+    if (extension.metadata.version >= 2)
+        await checkSteadyClock();
+}
+
+// Another extension can move the clock to the right end, where GNOME's
+// unseen-notification bell and its pad would widen it and push Quick Access
+// sideways. Quick Access parks that pair there and gives it back otherwise.
+async function checkSteadyClock() {
+    const qs = Main.panel.statusArea.quickSettings;
+    const clock = Main.panel.statusArea.dateMenu;
+    const right = Main.panel._rightBox;
+    const home = clock.container.get_parent();
+    const homeIndex = home.get_children().indexOf(clock.container);
+    const content = clock._clockDisplay.get_parent();
+    const parts = content.get_children();
+    if (home !== right) {
+        home.remove_child(clock.container);
+        right.insert_child_below(clock.container, qs.container);
+    }
+    await wait(300);
+    check(right.get_last_child() === clock.container, 'Quick Access did not keep the clock at the right end');
+    const measure = () => [qs.container.get_transformed_position()[0], clock.container.width];
+    const before = measure();
+    const source = new MessageTray.Source({title: 'Acceptance', iconName: 'dialog-information-symbolic'});
+    Main.messageTray.add(source);
+    // Low urgency never shows a banner, so the notification stays unseen.
+    const notification = new MessageTray.Notification({
+        source, title: 'Unseen', body: 'Acceptance', urgency: MessageTray.Urgency.LOW,
+    });
+    source.addNotification(notification);
+    await wait(300);
+    const after = measure();
+    check(clock._indicator.visible && !clock._indicator.mapped &&
+        before.every((value, i) => Math.abs(value - after[i]) < 0.5),
+        `An unseen notification moved the right end of the top bar: ${before} -> ${after}`);
+    notification.destroy();
+    if (home !== right) {
+        right.remove_child(clock.container);
+        home.insert_child_at_index(clock.container, homeIndex);
+        await wait(300);
+        check(content.get_children().length === parts.length &&
+            parts.every((part, i) => content.get_child_at_index(i) === part),
+            'The clock did not get its notification bell back');
+    }
+    console.log('NORVI-SESSION quick access kept the right end still while a notification was unseen');
 }
 
 function checkPackagedLoader(selection) {

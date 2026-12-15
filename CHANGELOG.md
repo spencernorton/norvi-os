@@ -5,7 +5,16 @@ All notable changes to NorviOS are documented here.
 ## Unreleased
 
 - Sync dynamic popup blur surfaces before paint on allocation and size changes and skip descendant transition scans on full-geometry popups, so resizing popups keeps the blur locked to the menu frame by frame.
+
+## 1.6.1 — 2026-12-15
+
+- Keep the right end of the top bar still. When the clock sits beside Quick Access, GNOME's unseen-notification bell and the equally wide gap it adds on the clock's other side made the clock wider whenever a notification went unseen, pushing Quick Access, the weather and tray icons sideways until it was read. Quick Access now sets that bell aside while the clock is at the right end; the clock panel still lists every notification.
+
+- Light the Quick Access dot only when an application records. Sound servers' own filter chains and loopbacks capture all the time without a client, so a microphone effects chain kept the dot lit permanently.
+
 - Clean-VM acceptance checks Quick Access when the tested archive provides it, so the same harness qualifies archives before and after 1.6.0.
+
+- Keep publishing the 1.5.0 window-glass component unchanged.
 
 ## 1.6.0 — 2026-12-14
 
