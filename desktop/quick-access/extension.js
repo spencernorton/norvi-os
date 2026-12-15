@@ -25,8 +25,10 @@ const INSET = 8;
 const SETUP_POLL_MS = 100;
 const SETUP_TIMEOUT_MS = 15000;
 // Quick Settings indicators that mean "something is being used right now".
-// The microphone is read from the input slider instead (see _micLive).
+// The microphone is read from the recording streams instead (see _micLive).
 const PRIVACY_INDICATORS = ['_remoteAccess', '_camera', '_location'];
+// GNOME's sound settings record only to draw input level meters.
+const LEVEL_METERS = ['org.gnome.VolumeControl', 'org.PulseAudio.pavucontrol'];
 
 // Quick Settings item visibility is owned by each item's own logic (brightness,
 // for example, rebuilds its menu only while visible), so items outside the
@@ -135,11 +137,16 @@ export default class NorviQuickAccess extends Extension {
         this._active = () => this._token === token;
         this._extras = [];
         this._trailingOrigin = new Map();
+        this._bell = null;
         this._setupDone = true;
 
         this._buildButton();
         this._placeTrailing();
-        Main.panel._rightBox.connectObject('child-added', () => this._queuePlaceTrailing(), this);
+        // A removal can take the clock away from the right end (see _syncBell).
+        Main.panel._rightBox.connectObject(
+            'child-added', () => this._queuePlaceTrailing(),
+            'child-removed', () => this._queuePlaceTrailing(),
+            this);
 
         this._menu.close(PopupAnimation.NONE);
         this._menu.box.add_style_class_name('norvi-qa-plate');
@@ -210,10 +217,10 @@ export default class NorviQuickAccess extends Extension {
         this._control = getMixerControl();
         this._control.connectObject(
             'default-sink-changed', () => this._syncDevices(),
-            'default-source-changed', () => this._syncDevices(),
-            'stream-changed', () => this._syncDevices(),
-            'state-changed', () => this._syncDevices(),
-            // after InputStreamSlider has re-checked for recording apps
+            'default-source-changed', () => this._syncPrivacy(),
+            'stream-changed', () => this._syncPrivacy(),
+            'state-changed', () => this._syncPrivacy(),
+            // an application starts or stops recording
             'stream-added', () => this._syncPrivacy(),
             'stream-removed', () => this._syncPrivacy(),
             // re-filter the pop-ups when the device in use changes
@@ -277,11 +284,15 @@ export default class NorviQuickAccess extends Extension {
         this._syncPrivacy();
     }
 
-    // GNOME binds the microphone indicator's visibility to the input slider,
-    // which Quick Access keeps visible, so ask the slider whether an app is
-    // recording (InputStreamSlider._maybeShowInput keeps _showInput current).
+    // Whether an application is recording. GNOME counts every capture
+    // stream, but sound servers' own filter chains and loopbacks capture all
+    // the time and belong to no client, so they would keep the dot lit for
+    // good. Only streams with a client (it names the stream) count.
     _micLive() {
-        return !!this._items?.inSlider?._showInput;
+        if (!this._control || !this._items?.inSlider?._stream)
+            return false;
+        return this._control.get_source_outputs().some(output =>
+            !!output.get_name() && !LEVEL_METERS.includes(output.get_application_id()));
     }
 
     _syncPrivacy() {
@@ -311,11 +322,60 @@ export default class NorviQuickAccess extends Extension {
                 actor.connectObject('destroy', () => this._trailingOrigin?.delete(actor), this);
             }
         }
+        this._syncBell(group);
         const tail = children.slice(children.length - group.length);
         if (group.every((actor, i) => tail[i] === actor))
             return;
         for (const actor of group)
             box.set_child_above_sibling(actor, null);
+    }
+
+    // GNOME draws an unseen-notification bell inside the clock, with an
+    // equally wide empty pad on its other side that keeps a centred clock
+    // centred. At the right end of the bar the pair only makes the clock
+    // wider while a notification is unseen, which shoves everything to its
+    // left sideways each time one arrives or is read. The clock panel lists
+    // those notifications anyway, so the pair is parked, still updating
+    // itself, while the clock is a trailing item, and returns otherwise.
+    _syncBell(group) {
+        const clock = Main.panel.statusArea.dateMenu;
+        const park = !!clock?.container && group.includes(clock.container);
+        if (park && !this._bell)
+            this._parkBell(clock);
+        else if (!park && this._bell)
+            this._restoreBell();
+    }
+
+    _parkBell(clock) {
+        const indicator = clock._indicator;
+        const label = clock._clockDisplay;
+        const box = label?.get_parent();
+        if (!indicator || !box || indicator.get_parent() !== box)
+            return;
+        const pad = box.get_children().find(child => child !== indicator &&
+            child.get_constraints().some(constraint =>
+                constraint instanceof Clutter.BindConstraint && constraint.source === indicator)) ?? null;
+        const holder = new St.Widget({visible: false});
+        box.add_child(holder);
+        for (const actor of [pad, indicator].filter(Boolean)) {
+            box.remove_child(actor);
+            holder.add_child(actor);
+        }
+        this._bell = {box, label, holder, pad, indicator};
+    }
+
+    _restoreBell() {
+        const bell = this._bell;
+        this._bell = null;
+        if (!bell)
+            return;
+        const {box, label, holder, pad, indicator} = bell;
+        for (const actor of [pad, indicator].filter(Boolean))
+            holder.remove_child(actor);
+        holder.destroy();
+        if (pad)
+            box.insert_child_below(pad, label);
+        box.insert_child_above(indicator, label);
     }
 
     // Run after every other child-added handler but before the next frame,
@@ -620,6 +680,7 @@ export default class NorviQuickAccess extends Extension {
         this._anchor.destroy();
 
         // Panel button and top bar order.
+        this._restoreBell();
         this._glyph.destroy();
         qs._indicators.show();
         qs.accessible_name = this._accessibleName;
