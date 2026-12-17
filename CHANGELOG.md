@@ -4,6 +4,8 @@ All notable changes to NorviOS are documented here.
 
 ## Unreleased
 
+- Keep glass on empty locations in Files. Its "Folder is Empty" page painted an opaque slab under the see-through header; it now shows the same material as a folder with files.
+
 - Sync dynamic popup blur surfaces before paint on allocation and size changes and skip descendant transition scans on full-geometry popups, so resizing popups keeps the blur locked to the menu frame by frame.
 
 ## 1.6.1 — 2026-12-15
