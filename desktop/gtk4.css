@@ -201,6 +201,14 @@ window.background.csd {
     background-color: alpha(@window_bg_color, 0.72);
 }
 
+/* Files paints its empty-location page ("Folder is Empty", "Trash is Empty")
+ * with `.view`, opaque, to hide the file view under it. On glass that leaves a
+ * dark slab below a see-through header, so let the window's fill show instead.
+ * The view underneath has nothing to show while this page is up. */
+window.background.csd statuspage.view {
+    background-color: transparent;
+}
+
 /* ── Sidebar carries the focus cue; the chrome never does ─────────
  *
  * The gold standard is GNOME Settings: the navigation pane is one solid column
