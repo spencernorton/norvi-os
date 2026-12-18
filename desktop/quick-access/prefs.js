@@ -8,7 +8,9 @@ import Gtk from 'gi://Gtk';
 
 import {ExtensionPreferences, gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-const KINDS = [
+// Built when the window opens: GNOME's gettext works only while an extension's
+// preferences are running, not while this module loads.
+const kinds = () => [
     {
         kind: 'output',
         title: _('Sound outputs'),
@@ -49,7 +51,7 @@ export default class NorviQuickAccessPreferences extends ExtensionPreferences {
                     labels.set(label, null);
             }
 
-            for (const {kind, title, key, empty} of KINDS) {
+            for (const {kind, title, key, empty} of kinds()) {
                 const group = new Adw.PreferencesGroup({title});
                 if (kind === 'output') {
                     group.description = _('Rename a device, or switch it off to keep it out of the Quick Access sound menu. The device in use is always listed.');

@@ -1,3 +1,10 @@
+norvi-os (1.6.3) resolute; urgency=medium
+
+  * Fix the Quick Access preferences window failing to open.
+  * Keep publishing the 1.5.0 window-glass component unchanged.
+
+ -- NorviTech <apt@globalentry.systems>  Fri, 18 Dec 2026 15:00:00 +0000
+
 norvi-os (1.6.2) resolute; urgency=medium
 
   * Rename sound devices and hide them from Quick Access in a new Sound page.
