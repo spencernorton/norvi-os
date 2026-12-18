@@ -39,6 +39,7 @@ All notable changes to NorviOS are documented here.
 - Recommend Quick Access instead of the power-only system menu. Existing installations keep the power-only menu until it is removed.
 
 - Publish the rebuildable native Settings, desktop icon menu and icon service sources.
+- Add Hardware Lighting to Appearance with accent sync, brightness and device selection for supported OpenRGB controllers and ckb-next peripherals.
 
 - Keep publishing the 1.5.0 window-glass component unchanged.
 

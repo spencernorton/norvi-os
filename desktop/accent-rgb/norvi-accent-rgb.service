@@ -1,0 +1,16 @@
+[Unit]
+Description=Sync hardware lighting with the desktop accent
+PartOf=graphical-session.target
+Requisite=graphical-session.target
+After=graphical-session.target
+ConditionPathExists=%E/norvi-accent-rgb/targets.json
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/python3 %h/.local/libexec/norvi-accent-rgb
+Slice=session.slice
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=graphical-session.target
