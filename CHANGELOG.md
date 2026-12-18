@@ -4,11 +4,15 @@ All notable changes to NorviOS are documented here.
 
 ## Unreleased
 
+- Sync dynamic popup blur surfaces before paint on allocation and size changes and skip descendant transition scans on full-geometry popups, so resizing popups keeps the blur locked to the menu frame by frame.
+
+## 1.6.2 — 2026-12-18
+
 - Rename sound devices and leave some out of Quick Access. A new Sound page in Quick Access preferences lists every output and input it has seen, with a name field and a "show" switch for each. A name replaces the device's own in the sound menus and under the volume slider, so a DAC labelled "ADI-2 DAC (52011529) Analog Stereo" can read "ADI-2" and Bluetooth headphones "Sony 1000XM6". A device switched off is never offered, though the device in use is always listed.
 
 - Keep glass on empty locations in Files. Its "Folder is Empty" page painted an opaque slab under the see-through header; it now shows the same material as a folder with files.
 
-- Sync dynamic popup blur surfaces before paint on allocation and size changes and skip descendant transition scans on full-geometry popups, so resizing popups keeps the blur locked to the menu frame by frame.
+- Keep publishing the 1.5.0 window-glass component unchanged.
 
 ## 1.6.1 — 2026-12-15
 
