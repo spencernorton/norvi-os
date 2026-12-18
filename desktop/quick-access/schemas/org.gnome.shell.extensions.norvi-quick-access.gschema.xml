@@ -16,6 +16,21 @@
       <summary>Offer Bluetooth headphones</summary>
       <description>When output-devices is not empty, also offer any connected Bluetooth audio output.</description>
     </key>
+    <key name="device-names" type="a{ss}">
+      <default>{}</default>
+      <summary>Names to show for sound devices</summary>
+      <description>Maps a device's name as the sound menu shows it, for example "Analog Output – USB Audio", to the name shown in its place in the sheet and under the slider. A name also matches any device whose name contains it.</description>
+    </key>
+    <key name="hidden-devices" type="as">
+      <default>[]</default>
+      <summary>Sound devices to leave out</summary>
+      <description>Names of sound devices, as the sound menu shows them, that the sheet never offers. The device in use is always listed.</description>
+    </key>
+    <key name="known-devices" type="a{ss}">
+      <default>{}</default>
+      <summary>Sound devices seen so far</summary>
+      <description>Filled in by Quick Access for the preferences window: each device's name as the sound menu shows it, mapped to output, input or bluetooth. Not meant to be edited.</description>
+    </key>
     <key name="extra-toggles" type="as">
       <default>[]</default>
       <summary>Other toggles to keep</summary>

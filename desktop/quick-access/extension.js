@@ -42,6 +42,22 @@ function deviceLabel(device) {
     return origin ? `${description} – ${origin}` : description;
 }
 
+// The name to show for a device whose system name is `label`: the best
+// match in the saved renames (an exact name wins, then the longest name the
+// label contains, the way output-devices and input-devices match), or null.
+function customName(names, label) {
+    if (!label)
+        return null;
+    if (names[label])
+        return names[label];
+    let best = null;
+    for (const key of Object.keys(names)) {
+        if (names[key] && label.includes(key) && (best === null || key.length > best.length))
+            best = key;
+    }
+    return best === null ? null : names[best];
+}
+
 // PipeWire's Bluetooth cards carry a *-bluetooth icon and headphone or
 // headset output ports.
 function isBluetoothOutput(device) {
@@ -52,7 +68,11 @@ function isBluetoothOutput(device) {
 export default class NorviQuickAccess extends Extension {
     enable() {
         this._settings = this.getSettings();
-        this._settings.connectObject('changed', () => this._queueReload(), this);
+        // known-devices is only the list the preferences window shows.
+        this._settings.connectObject('changed', (_settings, key) => {
+            if (key !== 'known-devices')
+                this._queueReload();
+        }, this);
         this._start();
     }
 
@@ -116,6 +136,8 @@ export default class NorviQuickAccess extends Extension {
         this._outputs = s.get_strv('output-devices');
         this._inputs = s.get_strv('input-devices');
         this._bluetoothOutputs = s.get_boolean('bluetooth-outputs');
+        this._hidden = s.get_strv('hidden-devices');
+        this._names = s.get_value('device-names').deepUnpack();
         this._extraTitles = s.get_strv('extra-toggles');
         this._titles = s.get_value('toggle-titles').deepUnpack();
         this._trailingKeys = s.get_strv('trailing-items');
@@ -477,13 +499,28 @@ export default class NorviQuickAccess extends Extension {
     }
 
     _deviceAllowed(kind, device) {
+        const label = deviceLabel(device);
+        if (this._hidden.includes(label))
+            return false;
         const wanted = kind === 'output' ? this._outputs : this._inputs;
         if (wanted.length === 0)
             return true;
         if (kind === 'output' && this._bluetoothOutputs && isBluetoothOutput(device))
             return true;
-        const label = deviceLabel(device);
         return wanted.some(text => label.includes(text));
+    }
+
+    // Remember every device the menus have offered, so the preferences window
+    // can list devices that are not plugged in right now. The value says what
+    // the device is: output, input, or bluetooth (an output).
+    _rememberDevice(kind, device) {
+        const label = deviceLabel(device);
+        const type = kind === 'output' && isBluetoothOutput(device) ? 'bluetooth' : kind;
+        const known = this._settings?.get_value('known-devices').deepUnpack() ?? {};
+        if (known[label] === type)
+            return;
+        known[label] = type;
+        this._settings.set_value('known-devices', new GLib.Variant('a{ss}', known));
     }
 
     // Trim a slider's device pop-up to the configured devices. StreamSlider
@@ -496,6 +533,7 @@ export default class NorviQuickAccess extends Extension {
         if (typeof slider?._sync !== 'function' || !(slider._deviceItems instanceof Map))
             return;
         const allowed = device => this._deviceAllowed(kind, device);
+        const name = (item, device) => this._nameItem(item, device, kind);
         const active = this._active;
         this._override(slider, '_sync', sync => function () {
             sync.call(this);
@@ -507,12 +545,23 @@ export default class NorviQuickAccess extends Extension {
             for (const [id, item] of this._deviceItems) {
                 const device = this._lookupDevice(id);
                 item.visible = id === currentId || (!!device && allowed(device));
+                if (device)
+                    name(item, device);
                 if (item.visible)
                     shown++;
             }
             this.menuEnabled = shown > 1;
         });
         slider._sync();
+    }
+
+    // Show the saved name for a device in its menu row, and note the device.
+    _nameItem(item, device, kind) {
+        const label = deviceLabel(device);
+        const name = customName(this._names, label) ?? label;
+        if (item.label && item.label.text !== name)
+            item.label.text = name;
+        this._rememberDevice(kind, device);
     }
 
     // Replace object[name] with make(previous) and record how to undo it.
@@ -591,11 +640,21 @@ export default class NorviQuickAccess extends Extension {
         const sink = this._control.get_default_sink();
         const source = this._control.get_default_source();
         if (this._outDevice)
-            this._outDevice._name.text = sink?.get_description() ?? '';
+            this._outDevice._name.text = this._streamName(sink);
         if (this._inDevice) {
-            this._inDevice._name.text = source?.get_description() ?? '';
+            this._inDevice._name.text = this._streamName(source);
             this._inDevice._live.visible = this._micLive();
         }
+    }
+
+    // What the line under a slider says about its device: the saved name for
+    // the menu row's device, else GNOME's own description of the stream.
+    _streamName(stream) {
+        if (!stream)
+            return '';
+        const device = this._control.lookup_device_from_stream(stream);
+        return customName(this._names, device ? deviceLabel(device) : null) ??
+            customName(this._names, stream.get_description()) ?? stream.get_description() ?? '';
     }
 
     _place() {
@@ -655,8 +714,12 @@ export default class NorviQuickAccess extends Extension {
         this._token = null;
         this._restoreOverrides();
         for (const slider of [this._items.outSlider, this._items.inSlider]) {
-            for (const item of slider?._deviceItems?.values() ?? [])
+            for (const [id, item] of slider?._deviceItems ?? []) {
                 item.visible = true;
+                const device = slider._lookupDevice?.(id);
+                if (device && item.label)
+                    item.label.text = deviceLabel(device);
+            }
             slider?._sync?.();
         }
         for (const record of this._deviceColumns)
