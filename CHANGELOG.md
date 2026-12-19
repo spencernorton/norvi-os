@@ -6,6 +6,12 @@ All notable changes to NorviOS are documented here.
 
 - Sync dynamic popup blur surfaces before paint on allocation and size changes and skip descendant transition scans on full-geometry popups, so resizing popups keeps the blur locked to the menu frame by frame.
 
+## 1.6.4 — 2026-12-19
+
+- Remove the Quick Access preferences window, so the Extensions app no longer offers one. Every option is still a GSettings key with the same name and effect, so a settings panel can edit them all, and the README lists commands for the common ones.
+
+- Keep publishing the 1.5.0 window-glass component unchanged.
+
 ## 1.6.3 — 2026-12-18
 
 - Fix the Quick Access preferences window, which failed to open with "gettext can only be called from extensions". Its text is now looked up after the window starts instead of while the file loads.

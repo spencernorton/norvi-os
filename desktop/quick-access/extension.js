@@ -68,7 +68,7 @@ function isBluetoothOutput(device) {
 export default class NorviQuickAccess extends Extension {
     enable() {
         this._settings = this.getSettings();
-        // known-devices is only the list the preferences window shows.
+        // known-devices is only the list a settings page shows.
         this._settings.connectObject('changed', (_settings, key) => {
             if (key !== 'known-devices')
                 this._queueReload();
@@ -510,8 +510,8 @@ export default class NorviQuickAccess extends Extension {
         return wanted.some(text => label.includes(text));
     }
 
-    // Remember every device the menus have offered, so the preferences window
-    // can list devices that are not plugged in right now. The value says what
+    // Remember every device the menus have offered, so a settings page can
+    // list devices that are not plugged in right now. The value says what
     // the device is: output, input, or bluetooth (an output).
     _rememberDevice(kind, device) {
         const label = deviceLabel(device);

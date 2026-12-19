@@ -1,3 +1,10 @@
+norvi-os (1.6.4) resolute; urgency=medium
+
+  * Remove the Quick Access preferences window; its settings are unchanged.
+  * Keep publishing the 1.5.0 window-glass component unchanged.
+
+ -- NorviTech <apt@globalentry.systems>  Sat, 19 Dec 2026 12:00:00 +0000
+
 norvi-os (1.6.3) resolute; urgency=medium
 
   * Fix the Quick Access preferences window failing to open.
