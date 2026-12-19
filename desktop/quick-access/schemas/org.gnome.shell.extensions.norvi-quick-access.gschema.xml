@@ -29,7 +29,7 @@
     <key name="known-devices" type="a{ss}">
       <default>{}</default>
       <summary>Sound devices seen so far</summary>
-      <description>Filled in by Quick Access for a settings page to list: each device's name as the sound menu shows it, mapped to output, input or bluetooth. Not meant to be edited.</description>
+      <description>Filled in by Quick Access for a settings page to list: each device's name as the sound menu shows it, mapped to output, input or bluetooth, or to two of them with a comma when an output and an input share the name. Not meant to be edited.</description>
     </key>
     <key name="extra-toggles" type="as">
       <default>[]</default>
