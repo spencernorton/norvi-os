@@ -196,6 +196,14 @@ gsettings set org.gnome.shell.extensions.norvi-quick-access input-devices "['Inp
 gsettings set org.gnome.shell.extensions.norvi-quick-access extra-toggles "['Game Mode']"
 ```
 
+To rename a device, map its name in the sound menu, or part of it, to the name
+to show. To keep a device out of the menu, list its full name.
+
+```bash
+gsettings set org.gnome.shell.extensions.norvi-quick-access device-names "{'Analog Output – USB Audio': 'Speakers'}"
+gsettings set org.gnome.shell.extensions.norvi-quick-access hidden-devices "['Digital Output (S/PDIF) – USB Audio']"
+```
+
 To keep another top-bar item, such as the weather, in the group at the right
 end, put its status area name, usually its extension UUID, ahead of
 `quickSettings` in `trailing-items`.
