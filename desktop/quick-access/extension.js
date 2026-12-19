@@ -512,14 +512,18 @@ export default class NorviQuickAccess extends Extension {
 
     // Remember every device the menus have offered, so a settings page can
     // list devices that are not plugged in right now. The value says what
-    // the device is: output, input, or bluetooth (an output).
+    // the device is: output, input, or bluetooth (an output). A sound card can
+    // use one name for an output and an input, which reads "output,input".
     _rememberDevice(kind, device) {
         const label = deviceLabel(device);
         const type = kind === 'output' && isBluetoothOutput(device) ? 'bluetooth' : kind;
         const known = this._settings?.get_value('known-devices').deepUnpack() ?? {};
-        if (known[label] === type)
+        const seen = known[label]?.split(',') ?? [];
+        if (seen.includes(type))
             return;
-        known[label] = type;
+        const output = kind === 'output' ? type : seen.find(other => other !== 'input');
+        const input = kind === 'input' || seen.includes('input');
+        known[label] = [output, input ? 'input' : null].filter(Boolean).join(',');
         this._settings.set_value('known-devices', new GLib.Variant('a{ss}', known));
     }
 

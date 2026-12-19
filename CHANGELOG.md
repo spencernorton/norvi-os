@@ -10,6 +10,8 @@ All notable changes to NorviOS are documented here.
 
 - Remove the Quick Access preferences window, so the Extensions app no longer offers one. Every option is still a GSettings key with the same name and effect, so a settings panel can edit them all, and the README lists commands for the common ones.
 
+- Remember a sound card port that is both an output and an input under one name as both. Each kind used to overwrite the other in the list of known devices whenever the sound menus refreshed.
+
 - Keep publishing the 1.5.0 window-glass component unchanged.
 
 ## 1.6.3 — 2026-12-18

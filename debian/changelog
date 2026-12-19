@@ -1,6 +1,7 @@
 norvi-os (1.6.4) resolute; urgency=medium
 
   * Remove the Quick Access preferences window; its settings are unchanged.
+  * Remember a device that is both an output and an input as both.
   * Keep publishing the 1.5.0 window-glass component unchanged.
 
  -- NorviTech <apt@globalentry.systems>  Sat, 19 Dec 2026 12:00:00 +0000
