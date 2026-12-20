@@ -34,7 +34,17 @@
     <key name="extra-toggles" type="as">
       <default>[]</default>
       <summary>Other toggles to keep</summary>
-      <description>Titles of Quick Settings toggles added by other extensions that stay in the sheet, in this order, after Bluetooth. Bluetooth, Night Light and Do Not Disturb are always kept.</description>
+      <description>Original titles of optional Quick Settings toggles to keep, in display order. Bluetooth, Night Light and Do Not Disturb are always kept.</description>
+    </key>
+    <key name="toggle-layout" type="as">
+      <default>[]</default>
+      <summary>Positions of built-in and optional toggles</summary>
+      <description>One slot each for bluetooth, night-light and do-not-disturb, with one extra slot per entry in extra-toggles. An empty or mismatched layout puts the extras after Bluetooth, followed by Night Light and Do Not Disturb.</description>
+    </key>
+    <key name="available-toggles" type="a{ss}">
+      <default>{}</default>
+      <summary>Optional Quick Settings toggles available to add</summary>
+      <description>Quick Access supplies the original titles and themed icon names of visible optional toggles, including those already in the sheet. For the settings page to read.</description>
     </key>
     <key name="toggle-titles" type="a{ss}">
       <default>{}</default>

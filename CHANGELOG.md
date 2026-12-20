@@ -4,6 +4,8 @@ All notable changes to NorviOS are documented here.
 
 ## Unreleased
 
+- Let Settings discover optional Quick Access toggles and place them alongside the three built-in toggles in any order. Existing layouts keep their order until edited.
+
 - Sync dynamic popup blur surfaces before paint on allocation and size changes and skip descendant transition scans on full-geometry popups, so resizing popups keeps the blur locked to the menu frame by frame.
 
 ## 1.6.6 — 2026-12-20

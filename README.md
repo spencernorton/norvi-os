@@ -187,8 +187,10 @@ gnome-extensions enable norvi-quick-access@norvi.local
 
 To offer only some sound devices, list text from their names as the sound
 menu shows them. Connected Bluetooth headphones are still offered, and the
-device in use is always listed. To keep a toggle that another extension adds,
-name its title.
+device in use is always listed. With a compatible Quick Access editor in
+Settings, drag available toggles into the preview and move any tile to
+rearrange the sheet. The three built-in toggles always stay in the sheet.
+The command line also accepts the original titles of optional toggles.
 
 ```bash
 gsettings set org.gnome.shell.extensions.norvi-quick-access output-devices "['Analog Output – USB Audio']"
