@@ -1,3 +1,13 @@
+norvi-os (1.6.5) resolute; urgency=medium
+
+  * Cache Quick Access known-devices and batch writes.
+  * Coalesce Quick Access mixer, slider and grid updates before redraw, ignore
+    non-recording playback streams for microphone privacy, and apply sound-only
+    setting edits in place without rebuilding the sheet.
+  * Keep publishing the 1.5.0 window-glass component unchanged.
+
+ -- NorviTech <apt@globalentry.systems>  Sat, 19 Dec 2026 20:00:00 +0000
+
 norvi-os (1.6.4) resolute; urgency=medium
 
   * Remove the Quick Access preferences window; its settings are unchanged.

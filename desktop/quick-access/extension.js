@@ -29,6 +29,15 @@ const SETUP_TIMEOUT_MS = 15000;
 const PRIVACY_INDICATORS = ['_remoteAccess', '_camera', '_location'];
 // GNOME's sound settings record only to draw input level meters.
 const LEVEL_METERS = ['org.gnome.VolumeControl', 'org.PulseAudio.pavucontrol'];
+// Sound-only settings can be applied in place without tearing down the sheet.
+const SOUND_KEYS = new Set([
+    'output-devices',
+    'input-devices',
+    'bluetooth-outputs',
+    'hidden-devices',
+    'device-names',
+]);
+const MAX_IGNORED_STREAMS = 512;
 
 // Quick Settings item visibility is owned by each item's own logic (brightness,
 // for example, rebuilds its menu only while visible), so items outside the
@@ -45,17 +54,18 @@ function deviceLabel(device) {
 // The name to show for a device whose system name is `label`: the best
 // match in the saved renames (an exact name wins, then the longest name the
 // label contains, the way output-devices and input-devices match), or null.
-function customName(names, label) {
+// `nameKeys` is pre-sorted by descending length (stable sort preserves key
+// insertion order on ties), so the first matching substring is optimal.
+function customName(names, nameKeys, label) {
     if (!label)
         return null;
     if (names[label])
         return names[label];
-    let best = null;
-    for (const key of Object.keys(names)) {
-        if (names[key] && label.includes(key) && (best === null || key.length > best.length))
-            best = key;
+    for (const key of nameKeys) {
+        if (label.includes(key))
+            return names[key];
     }
-    return best === null ? null : names[best];
+    return null;
 }
 
 // PipeWire's Bluetooth cards carry a *-bluetooth icon and headphone or
@@ -65,13 +75,27 @@ function isBluetoothOutput(device) {
         /^(headphone|headset)-output$/.test(device.get_port() ?? '');
 }
 
+function streamGTypeName(stream) {
+    return stream?.constructor?.$gtype?.name ?? null;
+}
+
 export default class NorviQuickAccess extends Extension {
     enable() {
         this._settings = this.getSettings();
-        // known-devices is only the list a settings page shows.
+        this._writingKnown = false;
+        // known-devices is only the list a settings page shows; sound keys
+        // update the sliders and labels in place without a full reload.
         this._settings.connectObject('changed', (_settings, key) => {
-            if (key !== 'known-devices')
-                this._queueReload();
+            if (key === 'known-devices') {
+                if (!this._writingKnown && this._setupDone)
+                    this._known = this._settings.get_value('known-devices').deepUnpack();
+                return;
+            }
+            if (SOUND_KEYS.has(key) && this._setupDone && !this._reloadId) {
+                this._queueSync({settings: true, outSlider: true, inSlider: true, devices: true});
+                return;
+            }
+            this._queueReload();
         }, this);
         this._start();
     }
@@ -131,13 +155,22 @@ export default class NorviQuickAccess extends Extension {
             qs._volumeInput?.quickSettingsItems?.[0]);
     }
 
-    _readSettings() {
+    _readSoundSettings() {
         const s = this._settings;
         this._outputs = s.get_strv('output-devices');
         this._inputs = s.get_strv('input-devices');
         this._bluetoothOutputs = s.get_boolean('bluetooth-outputs');
         this._hidden = s.get_strv('hidden-devices');
         this._names = s.get_value('device-names').deepUnpack();
+        this._nameKeys = Object.keys(this._names)
+            .filter(key => !!this._names[key])
+            .sort((a, b) => b.length - a.length);
+    }
+
+    _readSettings() {
+        const s = this._settings;
+        this._readSoundSettings();
+        this._known = s.get_value('known-devices').deepUnpack();
         this._extraTitles = s.get_strv('extra-toggles');
         this._titles = s.get_value('toggle-titles').deepUnpack();
         this._trailingKeys = s.get_strv('trailing-items');
@@ -152,6 +185,16 @@ export default class NorviQuickAccess extends Extension {
         this._parked = new Map();
         this._renamed = new Map();
         this._overrides = [];
+        this._sliderSyncs = {};
+        this._pendingSync = {
+            settings: false,
+            outSlider: false,
+            inSlider: false,
+            privacy: false,
+            devices: false,
+        };
+        this._syncLaterId = 0;
+        this._ignoredStreamIds = new Set();
         // Each setup gets its own token. A wrapper that another extension has
         // since wrapped again cannot be removed, so every wrapper checks the
         // token and passes straight through once its setup is gone.
@@ -208,55 +251,66 @@ export default class NorviQuickAccess extends Extension {
         if (!inColumn)
             this._inDevice = null;
         this._deviceColumns = [outColumn, inColumn].filter(Boolean);
-        this._filterDevices(this._items.outSlider, 'output');
-        this._filterDevices(this._items.inSlider, 'input');
 
         // The microphone slider normally shows only while an app records.
-        // Quick Access always shows it.
+        // Quick Access always shows it, so InputStreamSlider's per-stream
+        // source-output scan in _maybeShowInput() is unnecessary while active.
         const inSlider = this._items.inSlider;
         if (typeof inSlider._sync === 'function' && typeof inSlider._shouldBeVisible === 'function') {
             this._override(inSlider, '_shouldBeVisible', shouldBeVisible => function () {
                 return active() ? this._stream != null : shouldBeVisible.call(this);
             });
-            inSlider._sync();
+            if (typeof inSlider._maybeShowInput === 'function') {
+                this._override(inSlider, '_maybeShowInput', maybeShowInput => function () {
+                    if (!active())
+                        return maybeShowInput.call(this);
+                });
+            }
         }
+        this._filterDevices(this._items.outSlider, 'output');
+        this._filterDevices(this._items.inSlider, 'input');
 
         for (const toggle of [this._items.bluetooth, this._items.nightLight, this._items.dnd])
             this._applyTitle(toggle);
         for (const child of this._grid.get_children())
             this._adopt(child);
         this._parkPending();
-        // Items added later are parked just before the next frame, after the
-        // adding code (QuickSettingsMenu sets the column span) has finished.
+        this._order();
+        // Items added later are parked and ordered once before the next frame,
+        // after the adding code (QuickSettingsMenu sets the column span) finishes.
         this._grid.connectObject('child-added', (_grid, child) => {
             this._adopt(child);
-            this._order();
             this._queuePark();
         }, this);
-        this._order();
         this._styleSubmenus();
 
         this._control = getMixerControl();
         this._control.connectObject(
-            'default-sink-changed', () => this._syncDevices(),
-            'default-source-changed', () => this._syncPrivacy(),
-            'stream-changed', () => this._syncPrivacy(),
-            'state-changed', () => this._syncPrivacy(),
+            'default-sink-changed', () => this._queueSync({devices: true}),
+            'default-source-changed', () => this._queueSync({privacy: true, devices: true}),
+            'stream-changed', (_control, id) => this._onStreamChanged(id),
+            'state-changed', () => {
+                this._ignoredStreamIds.clear();
+                this._queueSync({privacy: true, devices: true});
+            },
             // an application starts or stops recording
-            'stream-added', () => this._syncPrivacy(),
-            'stream-removed', () => this._syncPrivacy(),
-            // re-filter the pop-ups when the device in use changes
-            'active-output-update', () => this._items?.outSlider?._sync?.(),
-            'active-input-update', () => this._items?.inSlider?._sync?.(),
+            'stream-added', (_control, id) => this._onStreamAdded(id),
+            'stream-removed', (_control, id) => this._onStreamRemoved(id),
+            // re-filter the pop-ups and subtitle when the active device changes
+            'active-output-update', () => this._queueSync({outSlider: true, devices: true}),
+            'active-input-update', () => this._queueSync({inSlider: true, devices: true}),
             this);
-        this._syncPrivacy();
+        this._syncPrivacy(true);
 
         // Open in the clock panel's column instead of under the button.
         this._anchor = new St.Widget({width: 1, height: 1, reactive: false});
         Main.uiGroup.add_child(this._anchor);
         this._menu.connectObject('open-state-changed', (_menu, open) => {
-            if (open)
+            if (open) {
+                this._flushPark();
+                this._flushSync();
                 this._place();
+            }
         }, this);
         global.display.connectObject('workareas-changed', () => {
             if (this._menu.isOpen)
@@ -302,8 +356,88 @@ export default class NorviQuickAccess extends Extension {
         this._accessibleName = qs.accessible_name;
         this._privacy = PRIVACY_INDICATORS.map(key => qs[key]).filter(Boolean);
         for (const indicator of this._privacy)
-            indicator.connectObject('notify::visible', () => this._syncPrivacy(), this);
-        this._syncPrivacy();
+            indicator.connectObject('notify::visible', () => this._queueSync({privacy: true}), this);
+    }
+
+    _onStreamAdded(id) {
+        const stream = id !== undefined ? this._control?.lookup_stream_id?.(id) : null;
+        const type = streamGTypeName(stream);
+        if (type === 'GvcMixerSinkInput' || type === 'GvcMixerEventRole') {
+            if (this._ignoredStreamIds.size >= MAX_IGNORED_STREAMS)
+                this._ignoredStreamIds.clear();
+            this._ignoredStreamIds.add(id);
+            return;
+        }
+        if (id !== undefined)
+            this._ignoredStreamIds.delete(id);
+        if (type === 'GvcMixerSink' || type === 'GvcMixerSource')
+            return;
+        this._queueSync({privacy: true});
+    }
+
+    _onStreamRemoved(id) {
+        if (id !== undefined && this._ignoredStreamIds.delete(id))
+            return;
+        this._queueSync({privacy: true});
+    }
+
+    _onStreamChanged(id) {
+        const stream = id !== undefined ? this._control?.lookup_stream_id?.(id) : null;
+        const type = streamGTypeName(stream);
+        if (type === 'GvcMixerSinkInput' || type === 'GvcMixerEventRole')
+            return;
+        if (type === 'GvcMixerSink' || type === 'GvcMixerSource') {
+            const sink = this._control.get_default_sink();
+            const source = this._control.get_default_source();
+            if (stream === sink || stream === source ||
+                (id !== undefined && (id === sink?.get_id?.() || id === source?.get_id?.())))
+                this._queueSync({devices: true});
+            return;
+        }
+        this._queueSync({privacy: true});
+    }
+
+    _queueSync(flags) {
+        if (!this._setupDone)
+            return;
+        Object.assign(this._pendingSync, flags);
+        if (this._syncLaterId)
+            return;
+        this._syncLaterId = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
+            this._syncLaterId = 0;
+            if (this._setupDone)
+                this._flushSync();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _flushSync() {
+        if (this._syncLaterId) {
+            global.compositor.get_laters().remove(this._syncLaterId);
+            this._syncLaterId = 0;
+        }
+        const pending = this._pendingSync;
+        if (!pending)
+            return;
+        const {settings, outSlider, inSlider, privacy, devices} = pending;
+        if (!settings && !outSlider && !inSlider && !privacy && !devices)
+            return;
+        pending.settings = false;
+        pending.outSlider = false;
+        pending.inSlider = false;
+        pending.privacy = false;
+        pending.devices = false;
+
+        if (settings)
+            this._readSoundSettings();
+        if (outSlider && this._sliderSyncs?.output)
+            this._sliderSyncs.output();
+        if (inSlider && this._sliderSyncs?.input)
+            this._sliderSyncs.input();
+        if (privacy)
+            this._syncPrivacy(devices);
+        else if (devices)
+            this._syncDevices();
     }
 
     // Whether an application is recording. GNOME counts every capture
@@ -317,15 +451,22 @@ export default class NorviQuickAccess extends Extension {
             !!output.get_name() && !LEVEL_METERS.includes(output.get_application_id()));
     }
 
-    _syncPrivacy() {
+    _syncPrivacy(includeDevices = false) {
         if (!this._qs || !this._dot)
             return;
-        const live = this._micLive() || this._privacy.some(indicator => indicator.visible);
-        this._dot.visible = live;
-        this._qs.accessible_name = live
+        const micLive = this._micLive();
+        const live = micLive || this._privacy.some(indicator => indicator.visible);
+        if (this._dot.visible !== live)
+            this._dot.visible = live;
+        const accessibleName = live
             ? _('Quick Access, a microphone, camera or screen share is in use')
             : _('Quick Access');
-        this._syncDevices();
+        if (this._qs.accessible_name !== accessibleName)
+            this._qs.accessible_name = accessibleName;
+        if (this._inDevice && this._inDevice._live.visible !== micLive)
+            this._inDevice._live.visible = micLive;
+        if (includeDevices)
+            this._syncDevices();
     }
 
     // Keep the trailing-items, in order, as the last children of the right
@@ -459,13 +600,26 @@ export default class NorviQuickAccess extends Extension {
         }
     }
 
+    _flushPark() {
+        if (!this._parkId)
+            return;
+        global.compositor.get_laters().remove(this._parkId);
+        this._parkId = 0;
+        if (this._setupDone) {
+            this._parkPending();
+            this._order();
+        }
+    }
+
     _queuePark() {
         if (this._parkId)
             return;
         this._parkId = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
             this._parkId = 0;
-            if (this._setupDone)
+            if (this._setupDone) {
                 this._parkPending();
+                this._order();
+            }
             return GLib.SOURCE_REMOVE;
         });
     }
@@ -485,11 +639,14 @@ export default class NorviQuickAccess extends Extension {
         const rank = toggle => this._extraTitles.indexOf(this._renamed.get(toggle) ?? toggle.title);
         const extras = [...this._extras].sort((a, b) => rank(a) - rank(b));
         const sequence = [it.outSlider, it.inSlider, this._rule,
-            it.bluetooth, ...extras, it.nightLight, it.dnd];
-        for (const actor of sequence) {
-            if (actor?.get_parent() === this._grid)
-                this._grid.set_child_above_sibling(actor, null);
-        }
+            it.bluetooth, ...extras, it.nightLight, it.dnd]
+            .filter(actor => actor?.get_parent() === this._grid);
+        const children = this._grid.get_children();
+        const tail = children.slice(children.length - sequence.length);
+        if (sequence.every((actor, i) => tail[i] === actor))
+            return;
+        for (const actor of sequence)
+            this._grid.set_child_above_sibling(actor, null);
     }
 
     _styleSubmenus() {
@@ -498,14 +655,13 @@ export default class NorviQuickAccess extends Extension {
             item?.menu?.box?.add_style_class_name('norvi-qa-submenu');
     }
 
-    _deviceAllowed(kind, device) {
-        const label = deviceLabel(device);
+    _deviceAllowed(kind, label, isBt) {
         if (this._hidden.includes(label))
             return false;
         const wanted = kind === 'output' ? this._outputs : this._inputs;
         if (wanted.length === 0)
             return true;
-        if (kind === 'output' && this._bluetoothOutputs && isBluetoothOutput(device))
+        if (kind === 'output' && this._bluetoothOutputs && isBt)
             return true;
         return wanted.some(text => label.includes(text));
     }
@@ -514,17 +670,26 @@ export default class NorviQuickAccess extends Extension {
     // list devices that are not plugged in right now. The value says what
     // the device is: output, input, or bluetooth (an output). A sound card can
     // use one name for an output and an input, which reads "output,input".
-    _rememberDevice(kind, device) {
-        const label = deviceLabel(device);
-        const type = kind === 'output' && isBluetoothOutput(device) ? 'bluetooth' : kind;
-        const known = this._settings?.get_value('known-devices').deepUnpack() ?? {};
-        const seen = known[label]?.split(',') ?? [];
+    _rememberDevice(kind, label, isBt) {
+        const type = kind === 'output' && isBt ? 'bluetooth' : kind;
+        const seen = this._known[label]?.split(',') ?? [];
         if (seen.includes(type))
-            return;
+            return false;
         const output = kind === 'output' ? type : seen.find(other => other !== 'input');
         const input = kind === 'input' || seen.includes('input');
-        known[label] = [output, input ? 'input' : null].filter(Boolean).join(',');
-        this._settings.set_value('known-devices', new GLib.Variant('a{ss}', known));
+        this._known[label] = [output, input ? 'input' : null].filter(Boolean).join(',');
+        return true;
+    }
+
+    _flushKnownDevices() {
+        if (!this._settings || !this._known)
+            return;
+        this._writingKnown = true;
+        try {
+            this._settings.set_value('known-devices', new GLib.Variant('a{ss}', this._known));
+        } finally {
+            this._writingKnown = false;
+        }
     }
 
     // Trim a slider's device pop-up to the configured devices. StreamSlider
@@ -536,36 +701,61 @@ export default class NorviQuickAccess extends Extension {
     _filterDevices(slider, kind) {
         if (typeof slider?._sync !== 'function' || !(slider._deviceItems instanceof Map))
             return;
-        const allowed = device => this._deviceAllowed(kind, device);
-        const name = (item, device) => this._nameItem(item, device, kind);
         const active = this._active;
-        this._override(slider, '_sync', sync => function () {
-            sync.call(this);
-            if (!active())
-                return;
-            const current = this._stream ? this._control.lookup_device_from_stream(this._stream) : null;
-            const currentId = current?.get_id();
-            let shown = 0;
-            for (const [id, item] of this._deviceItems) {
-                const device = this._lookupDevice(id);
-                item.visible = id === currentId || (!!device && allowed(device));
-                if (device)
-                    name(item, device);
-                if (item.visible)
-                    shown++;
-            }
-            this.menuEnabled = shown > 1;
+        const flagKey = kind === 'output' ? 'outSlider' : 'inSlider';
+        const queueSlider = () => this._queueSync({[flagKey]: true});
+        this._override(slider, '_sync', sync => {
+            const apply = () => this._runSliderSync(slider, kind, sync);
+            this._sliderSyncs[kind] = apply;
+            return function () {
+                if (!active())
+                    return sync.call(this);
+                if (typeof this._shouldBeVisible === 'function') {
+                    const vis = Boolean(this._shouldBeVisible());
+                    if (this.visible !== vis)
+                        this.visible = vis;
+                }
+                queueSlider();
+            };
         });
-        slider._sync();
+        this._sliderSyncs[kind]();
     }
 
-    // Show the saved name for a device in its menu row, and note the device.
-    _nameItem(item, device, kind) {
-        const label = deviceLabel(device);
-        const name = customName(this._names, label) ?? label;
-        if (item.label && item.label.text !== name)
-            item.label.text = name;
-        this._rememberDevice(kind, device);
+    _runSliderSync(slider, kind, origSync) {
+        slider.freeze_notify?.();
+        try {
+            origSync.call(slider);
+            if (!this._active?.())
+                return;
+            const current = slider._stream ? slider._control.lookup_device_from_stream(slider._stream) : null;
+            const currentId = current?.get_id();
+            let shown = 0;
+            let knownDirty = false;
+            for (const [id, item] of slider._deviceItems) {
+                const device = slider._lookupDevice(id);
+                const label = device ? deviceLabel(device) : null;
+                const isBt = device && kind === 'output' ? isBluetoothOutput(device) : false;
+                const visible = id === currentId || (!!device && this._deviceAllowed(kind, label, isBt));
+                if (item.visible !== visible)
+                    item.visible = visible;
+                if (device) {
+                    const name = customName(this._names, this._nameKeys, label) ?? label;
+                    if (item.label && item.label.text !== name)
+                        item.label.text = name;
+                    if (this._rememberDevice(kind, label, isBt))
+                        knownDirty = true;
+                }
+                if (visible)
+                    shown++;
+            }
+            const menuEnabled = shown > 1;
+            if (slider.menuEnabled !== menuEnabled)
+                slider.menuEnabled = menuEnabled;
+            if (knownDirty)
+                this._flushKnownDevices();
+        } finally {
+            slider.thaw_notify?.();
+        }
     }
 
     // Replace object[name] with make(previous) and record how to undo it.
@@ -643,11 +833,15 @@ export default class NorviQuickAccess extends Extension {
             return;
         const sink = this._control.get_default_sink();
         const source = this._control.get_default_source();
-        if (this._outDevice)
-            this._outDevice._name.text = this._streamName(sink);
+        if (this._outDevice) {
+            const outName = this._streamName(sink);
+            if (this._outDevice._name.text !== outName)
+                this._outDevice._name.text = outName;
+        }
         if (this._inDevice) {
-            this._inDevice._name.text = this._streamName(source);
-            this._inDevice._live.visible = this._micLive();
+            const inName = this._streamName(source);
+            if (this._inDevice._name.text !== inName)
+                this._inDevice._name.text = inName;
         }
     }
 
@@ -657,8 +851,8 @@ export default class NorviQuickAccess extends Extension {
         if (!stream)
             return '';
         const device = this._control.lookup_device_from_stream(stream);
-        return customName(this._names, device ? deviceLabel(device) : null) ??
-            customName(this._names, stream.get_description()) ?? stream.get_description() ?? '';
+        return customName(this._names, this._nameKeys, device ? deviceLabel(device) : null) ??
+            customName(this._names, this._nameKeys, stream.get_description()) ?? stream.get_description() ?? '';
     }
 
     _place() {
@@ -686,6 +880,9 @@ export default class NorviQuickAccess extends Extension {
         if (this._parkId)
             global.compositor.get_laters().remove(this._parkId);
         this._parkId = 0;
+        if (this._syncLaterId)
+            global.compositor.get_laters().remove(this._syncLaterId);
+        this._syncLaterId = 0;
 
         const qs = this._qs;
         this._qs = null;
@@ -716,15 +913,23 @@ export default class NorviQuickAccess extends Extension {
         for (const child of this._extras)
             child.disconnectObject(this);
         this._token = null;
+        this._active = null;
         this._restoreOverrides();
         for (const slider of [this._items.outSlider, this._items.inSlider]) {
             for (const [id, item] of slider?._deviceItems ?? []) {
-                item.visible = true;
+                if (!item.visible)
+                    item.visible = true;
                 const device = slider._lookupDevice?.(id);
-                if (device && item.label)
-                    item.label.text = deviceLabel(device);
+                if (device && item.label) {
+                    const label = deviceLabel(device);
+                    if (item.label.text !== label)
+                        item.label.text = label;
+                }
             }
-            slider?._sync?.();
+            if (typeof slider?._maybeShowInput === 'function')
+                slider._maybeShowInput();
+            else
+                slider?._sync?.();
         }
         for (const record of this._deviceColumns)
             this._detachDevice(record);
@@ -768,6 +973,11 @@ export default class NorviQuickAccess extends Extension {
         this._trailingOrigin = null;
         this._originalOrder = null;
         this._privacy = null;
+        this._sliderSyncs = null;
+        this._pendingSync = null;
+        this._ignoredStreamIds = null;
+        this._known = null;
+        this._nameKeys = null;
         this._menu = this._grid = this._placeholder = null;
         this._rule = this._outDevice = this._inDevice = null;
         this._glyph = this._icon = this._dot = this._anchor = null;

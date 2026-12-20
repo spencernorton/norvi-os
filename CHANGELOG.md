@@ -6,6 +6,11 @@ All notable changes to NorviOS are documented here.
 
 - Sync dynamic popup blur surfaces before paint on allocation and size changes and skip descendant transition scans on full-geometry popups, so resizing popups keeps the blur locked to the menu frame by frame.
 
+## 1.6.5 — 2026-12-19
+
+- Reduce Quick Access main-thread work during steady audio playback, device changes, Quick Settings tile bursts and sound-setting edits: cache `known-devices` in memory and batch writes, coalesce mixer and slider updates before redraw without bouncing the device-menu button, ignore non-recording playback streams for the microphone privacy dot, skip redundant grid restacking when kept tiles are already ordered, and apply sound-only setting changes in place without tearing down the sheet.
+- Keep publishing the 1.5.0 window-glass component unchanged.
+
 ## 1.6.4 — 2026-12-19
 
 - Remove the Quick Access preferences window, so the Extensions app no longer offers one. Every option is still a GSettings key with the same name and effect, so a settings panel can edit them all, and the README lists commands for the common ones.
