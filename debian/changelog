@@ -1,3 +1,13 @@
+norvi-os (1.6.6) resolute; urgency=medium
+
+  * Preserve poster, album cover and video thumbnail proportions in the
+    clock panel. Show a fallback icon for unavailable artwork.
+  * Put media controls below the title and keep the calendar accessible
+    on shorter displays.
+  * Keep publishing the 1.5.0 window-glass component unchanged.
+
+ -- NorviTech <apt@globalentry.systems>  Sun, 20 Dec 2026 12:00:00 +0000
+
 norvi-os (1.6.5) resolute; urgency=medium
 
   * Cache Quick Access known-devices and batch writes.

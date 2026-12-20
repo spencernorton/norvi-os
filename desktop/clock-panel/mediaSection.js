@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import Atk from 'gi://Atk';
 import Clutter from 'gi://Clutter';
+import Cogl from 'gi://Cogl';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import GObject from 'gi://GObject';
+import Pango from 'gi://Pango';
+import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import {MediaMessage} from 'resource:///org/gnome/shell/ui/messageList.js';
@@ -11,6 +15,93 @@ import {MediaMessage} from 'resource:///org/gnome/shell/ui/messageList.js';
 // directly. GFile does not provide a readable stream for these data URIs.
 const DATA_COVER = /^data:image\/(?:jpeg|jpg|png|webp|gif|avif);base64,/i;
 const MAX_DATA_URI_LENGTH = 6 * 1024 * 1024;
+
+// MediaMessage turns every URL into a file icon on each player update.
+// Leave embedded covers to _updateArtwork, which decodes only the active one.
+const PanelMessage = GObject.registerClass(
+class NorviPanelMessage extends MediaMessage {
+    get icon() {
+        return super.icon;
+    }
+
+    set icon(value) {
+        if (value instanceof Gio.FileIcon && value.file.has_uri_scheme('data'))
+            return;
+        super.icon = value;
+    }
+});
+
+// St's border-radius only rounds the background behind the texture.
+const ArtworkCorners = GObject.registerClass(
+class NorviArtworkCorners extends Shell.GLSLEffect {
+    vfunc_build_pipeline() {
+        this.add_glsl_snippet(Cogl.SnippetHook.FRAGMENT, '', `
+            vec2 uv = cogl_tex_coord_in[0].st;
+            vec2 size = 1.0 / fwidth(uv);
+            float radius = 0.14 * min(size.x, size.y);
+            vec2 edge = min(uv, 1.0 - uv) * size;
+            float d = length(max(vec2(radius) - edge, vec2(0.0)));
+            cogl_color_out *= 1.0 - smoothstep(radius - 0.5, radius + 0.5, d);
+        `, false);
+    }
+});
+
+// St.Icon loads the right pixels but gives its content a square preferred
+// size. Fit the actor to the texture instead. Never resize the cached content
+// itself, which may also be in use elsewhere in Shell.
+function fitArtwork(icon) {
+    const row = icon.get_parent();
+    const artwork = new St.Widget({
+        layout_manager: new Clutter.BinLayout(), y_align: Clutter.ActorAlign.CENTER,
+    });
+    const fallback = new St.Icon({
+        icon_name: 'audio-x-generic-symbolic', style_class: 'norvi-media-fallback',
+        y_align: Clutter.ActorAlign.CENTER,
+    });
+    row.replace_child(icon, artwork);
+    artwork.add_child(icon);
+    artwork.add_child(fallback);
+
+    // A failed asynchronous load can leave St.Icon displaying the last
+    // track. Show that texture only while it belongs to the requested cover.
+    let loaded = null;
+    function sync() {
+        const image = icon.get_first_child();
+        const texture = image?.content?.get_texture?.();
+        fallback.visible = !texture || !loaded?.equal(icon.gicon);
+        if (fallback.visible) {
+            // Keep the icon mapped so Shell can finish the asynchronous load.
+            icon.opacity = 0;
+            icon.set_size(0, 0);
+            return;
+        }
+        icon.opacity = 255;
+        const width = texture.get_width();
+        const height = texture.get_height();
+        const [, size] = image.content.get_preferred_size();
+        const scale = size / Math.max(width, height);
+        icon.set_size(Math.max(1, Math.round(width * scale)),
+            Math.max(1, Math.round(height * scale)));
+    }
+
+    // Cached images can be ready when added. The first uncached image gets
+    // its content later, and track changes can replace the whole actor.
+    function watch(_icon, image) {
+        loaded = icon.gicon instanceof Gio.ThemedIcon ? null : icon.gicon;
+        if (loaded) {
+            image.content_gravity = Clutter.ContentGravity.RESIZE_FILL;
+            image.add_effect(new ArtworkCorners());
+            image.connectObject('notify::content', sync, icon);
+        }
+        sync();
+    }
+    icon.connect('child-added', watch);
+    icon.connect('notify::gicon', sync);
+    if (icon.get_first_child())
+        watch(icon, icon.get_first_child());
+    else
+        sync();
+}
 
 function setControl(button, enabled, name) {
     button.reactive = enabled;
@@ -49,7 +140,8 @@ export class MediaSection {
         sourceLine.add_child(this._switchArrow);
         this._switch = new St.Button({
             style_class: 'norvi-media-source', child: sourceLine,
-            x_align: Clutter.ActorAlign.START, can_focus: false, reactive: false,
+            x_expand: true, x_align: Clutter.ActorAlign.END, y_align: Clutter.ActorAlign.CENTER,
+            can_focus: false, reactive: false,
         });
         this._switch.connect('clicked', () => {
             const next = this._available.indexOf(this._current) + 1;
@@ -72,13 +164,25 @@ export class MediaSection {
     _add(player) {
         if (this._cards.has(player))
             return;
-        const card = new MediaMessage(player);
+        const card = new PanelMessage(player);
         card.accessible_role = Atk.Role.PUSH_BUTTON;
         card._header.hide();
-        card._icon.fallback_icon_name = 'audio-x-generic-symbolic';
-        card._icon.y_align = Clutter.ActorAlign.CENTER;
-        card.titleLabel.get_parent().y_align = Clutter.ActorAlign.CENTER;
+        fitArtwork(card._icon);
+
+        const content = card.titleLabel.get_parent();
+        content.y_align = Clutter.ActorAlign.CENTER;
+        card.titleLabel.clutter_text.set({
+            single_line_mode: false,
+            line_wrap: true,
+            line_wrap_mode: Pango.WrapMode.WORD_CHAR,
+            ellipsize: Pango.EllipsizeMode.END,
+        });
+        const footer = new St.BoxLayout({style_class: 'norvi-media-footer'});
+        card._mediaControls.get_parent().remove_child(card._mediaControls);
         card._mediaControls.y_align = Clutter.ActorAlign.CENTER;
+        footer.add_child(card._mediaControls);
+        content.add_child(footer);
+
         // Keep presses on a disabled transport from activating the parent app.
         card._mediaControls.reactive = true;
         const keepDisabledPress = (controls, event) =>
@@ -141,7 +245,7 @@ export class MediaSection {
             this._switch.get_parent()?.remove_child(this._switch);
             this._slot.child = card;
             if (card)
-                card.titleLabel.get_parent().add_child(this._switch);
+                card._mediaControls.get_parent().add_child(this._switch);
         }
         this.actor.visible = !!card;
         if (!card) {

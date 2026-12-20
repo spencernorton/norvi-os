@@ -237,7 +237,7 @@ export class ClockPanel {
         const available = Math.max(1, (height - mediaHeight) / scale - (hasMedia ? 86 : 65));
         // Keep the collapsed month intact when room allows. Bound the history
         // independently so new alerts and a long agenda both remain scrollable.
-        const topMax = available * (hasMedia ? 0.72 : 0.64);
+        const topMax = hasMedia ? available * (compact ? 0.76 : 0.72) : available * 0.64;
         const naturalTop = this._topScroll.child.get_preferred_height(width)[1] / scale;
         const trayMax = hasMedia
             ? Math.min(available * 0.55, available - Math.min(naturalTop, topMax))

@@ -6,6 +6,12 @@ All notable changes to NorviOS are documented here.
 
 - Sync dynamic popup blur surfaces before paint on allocation and size changes and skip descendant transition scans on full-geometry popups, so resizing popups keeps the blur locked to the menu frame by frame.
 
+## 1.6.6 — 2026-12-20
+
+- Keep movie posters, album covers and widescreen artwork in proportion in the clock panel. Playback controls now sit below the title and artist, with room for a second title line on taller screens.
+- Show a music icon when a player sends a broken cover so the previous track’s artwork disappears.
+- Keep publishing the 1.5.0 window-glass component unchanged.
+
 ## 1.6.5 — 2026-12-19
 
 - Reduce Quick Access main-thread work during steady audio playback, device changes, Quick Settings tile bursts and sound-setting edits: cache `known-devices` in memory and batch writes, coalesce mixer and slider updates before redraw without bouncing the device-menu button, ignore non-recording playback streams for the microphone privacy dot, skip redundant grid restacking when kept tiles are already ordered, and apply sound-only setting changes in place without tearing down the sheet.
