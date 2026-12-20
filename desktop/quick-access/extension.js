@@ -86,6 +86,8 @@ export default class NorviQuickAccess extends Extension {
         // known-devices is only the list a settings page shows; sound keys
         // update the sliders and labels in place without a full reload.
         this._settings.connectObject('changed', (_settings, key) => {
+            if (key === 'available-toggles')
+                return;
             if (key === 'known-devices') {
                 if (!this._writingKnown && this._setupDone)
                     this._known = this._settings.get_value('known-devices').deepUnpack();
@@ -105,6 +107,7 @@ export default class NorviQuickAccess extends Extension {
             GLib.Source.remove(this._reloadId);
         this._reloadId = 0;
         this._settings?.disconnectObject(this);
+        this._settings?.reset('available-toggles');
         this._settings = null;
         this._teardown();
     }
@@ -171,7 +174,8 @@ export default class NorviQuickAccess extends Extension {
         const s = this._settings;
         this._readSoundSettings();
         this._known = s.get_value('known-devices').deepUnpack();
-        this._extraTitles = s.get_strv('extra-toggles');
+        this._extraTitles = [...new Set(s.get_strv('extra-toggles').filter(Boolean))];
+        this._layout = s.get_strv('toggle-layout');
         this._titles = s.get_value('toggle-titles').deepUnpack();
         this._trailingKeys = s.get_strv('trailing-items');
     }
@@ -192,6 +196,7 @@ export default class NorviQuickAccess extends Extension {
             inSlider: false,
             privacy: false,
             devices: false,
+            catalog: false,
         };
         this._syncLaterId = 0;
         this._ignoredStreamIds = new Set();
@@ -419,15 +424,18 @@ export default class NorviQuickAccess extends Extension {
         const pending = this._pendingSync;
         if (!pending)
             return;
-        const {settings, outSlider, inSlider, privacy, devices} = pending;
-        if (!settings && !outSlider && !inSlider && !privacy && !devices)
+        const {settings, outSlider, inSlider, privacy, devices, catalog} = pending;
+        if (!settings && !outSlider && !inSlider && !privacy && !devices && !catalog)
             return;
         pending.settings = false;
         pending.outSlider = false;
         pending.inSlider = false;
         pending.privacy = false;
         pending.devices = false;
+        pending.catalog = false;
 
+        if (catalog)
+            this._publishToggles();
         if (settings)
             this._readSoundSettings();
         if (outSlider && this._sliderSyncs?.output)
@@ -564,7 +572,7 @@ export default class NorviQuickAccess extends Extension {
     _applyTitle(toggle) {
         if (!toggle || this._renamed.has(toggle) || typeof toggle.title !== 'string')
             return;
-        const title = this._titles[toggle.title];
+        const title = Object.hasOwn(this._titles, toggle.title) && this._titles[toggle.title];
         if (!title)
             return;
         this._renamed.set(toggle, toggle.title);
@@ -572,15 +580,37 @@ export default class NorviQuickAccess extends Extension {
     }
 
     _adopt(child) {
-        if (child === this._placeholder || child === this._rule)
+        if (child === this._placeholder || child === this._rule || this._kept(child))
             return;
-        const title = this._renamed.get(child) ?? child.title;
-        if (typeof title === 'string' && this._extraTitles.includes(title) && !this._extras.includes(child)) {
+        child.connectObject('destroy', () => this._forget(child), this);
+        if (typeof child.title !== 'string')
+            return;
+        if (this._extraTitles.includes(child.title)) {
             this._extras.push(child);
             this._applyTitle(child);
             child.menu?.box?.add_style_class_name('norvi-qa-submenu');
-            child.connectObject('destroy', () => this._forget(child), this);
         }
+        child.connectObject('notify::visible', () => this._queueSync({catalog: true}),
+            'notify::title', () => this._queueSync({catalog: true}), this);
+    }
+
+    // Read the actual tiles, never extension names, subtitles or menu contents.
+    // Keep the catalog stable across reordering, renames and structural reloads.
+    _publishToggles() {
+        const icons = new Map();
+        for (const child of [...this._parked.keys(), ...this._extras]) {
+            if (!child.visible || this._parked.get(child) > 1)
+                continue;
+            const title = this._renamed.get(child) ?? child.title;
+            if (typeof title !== 'string' || !title.trim())
+                continue;
+            const icon = child.icon_name;
+            icons.set(title, typeof icon === 'string' && !icon.includes('/') ? icon : '');
+        }
+        const entries = [...icons.entries()].sort(([a], [b]) => a.localeCompare(b));
+        const catalog = new GLib.Variant('a{ss}', Object.fromEntries(entries));
+        if (!catalog.equal(this._settings.get_value('available-toggles')))
+            this._settings.set_value('available-toggles', catalog);
     }
 
     // Grid children outside the Quick Access set.
@@ -596,8 +626,8 @@ export default class NorviQuickAccess extends Extension {
             this._grid.remove_child(child);
             this._holder.add_child(child);
             this._parked.set(child, span);
-            child.connectObject('destroy', () => this._forget(child), this);
         }
+        this._publishToggles();
     }
 
     _flushPark() {
@@ -632,14 +662,34 @@ export default class NorviQuickAccess extends Extension {
             this._extras = this._extras.filter(item => item !== child);
         if (this._originalOrder)
             this._originalOrder = this._originalOrder.filter(item => item !== child);
+        // Shell may already have disposed of the grid at shutdown. Only
+        // refresh the catalog of surviving actors, never restack the grid.
+        this._queueSync({catalog: true});
     }
 
     _order() {
         const it = this._items;
-        const rank = toggle => this._extraTitles.indexOf(this._renamed.get(toggle) ?? toggle.title);
-        const extras = [...this._extras].sort((a, b) => rank(a) - rank(b));
-        const sequence = [it.outSlider, it.inSlider, this._rule,
-            it.bluetooth, ...extras, it.nightLight, it.dnd]
+        // Keep the old title list as the single source of optional membership
+        // and order. An absent provider consumes its slot until it returns.
+        const builtins = new Map([
+            ['bluetooth', it.bluetooth],
+            ['night-light', it.nightLight],
+            ['do-not-disturb', it.dnd],
+        ]);
+        const titles = this._extraTitles;
+        let layout = this._layout;
+        if (layout.length !== titles.length + builtins.size ||
+            ![...builtins.keys()].every(key => layout.includes(key)) ||
+            layout.filter(key => key === 'extra').length !== titles.length)
+            layout = ['bluetooth', ...titles.map(() => 'extra'), 'night-light', 'do-not-disturb'];
+        let index = 0;
+        const toggles = layout.flatMap(slot => {
+            if (slot !== 'extra')
+                return builtins.get(slot);
+            const title = titles[index++];
+            return this._extras.filter(actor => (this._renamed.get(actor) ?? actor.title) === title);
+        });
+        const sequence = [it.outSlider, it.inSlider, this._rule, ...toggles]
             .filter(actor => actor?.get_parent() === this._grid);
         const children = this._grid.get_children();
         const tail = children.slice(children.length - sequence.length);

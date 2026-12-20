@@ -130,6 +130,7 @@ function createEnv() {
         Source: {remove(id) { return timeouts.delete(id) || idles.delete(id); }},
         Variant: class Variant {
             constructor(sig, val) { this._sig = sig; this._val = JSON.parse(JSON.stringify(val)); }
+            equal(other) { return this._sig === other._sig && JSON.stringify(this._val) === JSON.stringify(other._val); }
             deepUnpack() {
                 if (this._key === 'known-devices') counts.knownGet++;
                 return JSON.parse(JSON.stringify(this._val));
@@ -308,6 +309,8 @@ function createEnv() {
                 'hidden-devices': ['Digital Output (S/PDIF) – USB Audio'],
                 'known-devices': {},
                 'extra-toggles': ['Game Mode'],
+                'toggle-layout': [],
+                'available-toggles': {},
                 'toggle-titles': {'Game Mode': 'Performance'},
                 'trailing-items': ['weatherIndicator', 'quickSettings', 'dateMenu'],
             };
@@ -325,6 +328,7 @@ function createEnv() {
             this.emit('changed', k);
         }
         set_strv(k, arr) { this._data[k] = [...arr]; this.emit('changed', k); }
+        reset(k) { delete this._data[k]; this.emit('changed', k); }
         set_boolean(k, val) { this._data[k] = Boolean(val); this.emit('changed', k); }
     }
 
@@ -650,8 +654,67 @@ test('configuration remains exclusively in Settings (no prefs.js, schema intact)
     assert.equal(meta['settings-schema'], 'org.gnome.shell.extensions.norvi-quick-access');
     const schema = readFileSync(new URL('schemas/org.gnome.shell.extensions.norvi-quick-access.gschema.xml', EXT_DIR), 'utf8');
     for (const key of ['output-devices', 'input-devices', 'bluetooth-outputs', 'device-names',
-        'hidden-devices', 'known-devices', 'extra-toggles', 'toggle-titles', 'trailing-items'])
+        'hidden-devices', 'known-devices', 'extra-toggles', 'toggle-layout', 'available-toggles',
+        'toggle-titles', 'trailing-items'])
         assert.match(schema, new RegExp(`name="${key}"`));
+});
+
+test('discover optional tiles, preserve original titles and honor slots for late providers', async () => {
+    const env = createEnv();
+    env.seedAudio();
+    const NorviQuickAccess = await loadExtension();
+    const ext = new NorviQuickAccess();
+    const s = env.settings;
+    const catalog = () => s.get_value('available-toggles').deepUnpack();
+    const order = () => env.grid.get_children().map(c => c.title).filter(Boolean);
+    let writes = 0;
+    s.connect('changed', (_s, key) => { if (key === 'available-toggles') writes++; });
+    ext.enable();
+    env.flush();
+    assert.deepEqual(catalog(), {Wired: ''});
+    assert.deepEqual(order(), ['Bluetooth', 'Night Light', 'Do Not Disturb']);
+    s.set_strv('extra-toggles', ['Game Mode', 'Wired']);
+    s.set_strv('toggle-layout', ['do-not-disturb', 'extra', 'night-light', 'extra', 'bluetooth']);
+    env.flush();
+    assert.equal(writes, 1);
+    assert.deepEqual(order(), ['Do Not Disturb', 'Night Light', 'Wired', 'Bluetooth']);
+
+    const game = env.makeToggle('Game Mode');
+    game.icon_name = 'gamepad-symbolic';
+    env.qsMenu.addItem(game);
+    env.flush();
+    assert.deepEqual(catalog(), {Wired: '', 'Game Mode': 'gamepad-symbolic'});
+    assert.deepEqual(order(), ['Do Not Disturb', 'Performance', 'Night Light', 'Wired', 'Bluetooth']);
+    game.hide();
+    env.flush();
+    assert.deepEqual(catalog(), {Wired: ''});
+    game.show();
+    env.flush();
+    assert.equal(writes, 4);
+    s.set_strv('toggle-layout', ['extra', 'bluetooth', 'extra', 'bluetooth', 'night-light']);
+    env.flush();
+    assert.deepEqual(order(), ['Bluetooth', 'Performance', 'Wired', 'Night Light', 'Do Not Disturb']);
+    assert.equal(writes, 4);
+    game.destroy();
+    env.flush();
+    assert.deepEqual(catalog(), {Wired: ''});
+    ext.disable();
+    assert.deepEqual(catalog(), {});
+    assert.deepEqual(env.leaks(ext), {timeouts: 0, idles: 0, laters: 0, sigs: 0, actors: 0});
+});
+
+test('a pending catalog refresh never touches a disposed grid during Shell shutdown', async () => {
+    const env = createEnv();
+    env.seedAudio();
+    const NorviQuickAccess = await loadExtension();
+    const ext = new NorviQuickAccess();
+    ext.enable();
+    env.flush();
+    env.grid.destroy();
+    env.grid.get_children = () => { throw new Error('grid was destroyed'); };
+    env.qsMenu.box.destroy();
+    env.flush();
+    assert.deepEqual(env.settings._data['available-toggles'], {});
 });
 
 test('startup caches known-devices, preserves output,input ports, and batches writes', async () => {
