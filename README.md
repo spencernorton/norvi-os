@@ -165,7 +165,7 @@ GNOME loads the updated extensions at the next sign-in. Existing profiles
 keep their enabled extensions. On a fresh profile, open **Extensions** and
 enable the components you want. If you choose XDock, turn off Ubuntu Dock
 so that a single dock handles the launcher and its keyboard shortcuts.
-Enable **Norvi Notifications** to open the panel from the top-bar clock or by resting the pointer in the upper-right corner. Supported music and video players appear between the calendar and notification history. To install or enable the panel separately, use the following commands.
+Enable **Norvi Notifications** to open the panel from the top-bar clock or by resting the pointer in the upper-right corner. Supported music and video players appear between the calendar and notification history. Posters and covers keep their original proportions. Playback controls sit below the title. When several players are active, select the app name beside the controls to switch players. To install or enable the panel separately, use the following commands.
 
 ```bash
 sudo apt install gnome-shell-extension-norvi-notifications

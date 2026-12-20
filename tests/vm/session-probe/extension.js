@@ -2,12 +2,14 @@ import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 import GioUnix from 'gi://GioUnix';
 import GObject from 'gi://GObject';
+import GdkPixbuf from 'gi://GdkPixbuf';
 import Clutter from 'gi://Clutter';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as MessageList from 'resource:///org/gnome/shell/ui/messageList.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import {hasVisibleSurface, waitForVisibleSurface} from './visible-surface.js';
 
@@ -16,6 +18,63 @@ const wait = ms => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT
     return GLib.SOURCE_REMOVE;
 }));
 const check = (condition, message) => { if (!condition) throw new Error(message); };
+
+const TestPlayer = GObject.registerClass({Signals: {changed: {}}},
+class ClockPanelTestPlayer extends GObject.Object {
+    playPause() {
+        this.status = this.status === 'Playing' ? 'Paused' : 'Playing';
+        this.emit('changed');
+    }
+});
+
+async function checkMedia(media) {
+    const player = Object.assign(new TestPlayer(), {
+        source: new MessageList.Source({title: 'Cinema'}),
+        _playerProxy: {get_cached_property: () => null},
+        canPlay: true, canGoPrevious: false, canGoNext: false, status: 'Playing',
+        trackTitle: 'Northern Lights — The Vanishing Point',
+        trackArtists: ['Season 2, Episode 8'], trackCoverUrl: '',
+    });
+    const path = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'test-poster.png']);
+    media._add(player);
+    try {
+        const card = media._cards.get(player);
+        for (const [width, height] of [[240, 360], [320, 180], [240, 240]]) {
+            const art = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, false, 8, width, height);
+            art.fill(0x326681ff);
+            const [, bytes] = art.save_to_bufferv('png', [], []);
+            if (width < height) {
+                GLib.file_set_contents(path, bytes);
+                player.trackCoverUrl = Gio.File.new_for_path(path).get_uri();
+            } else {
+                player.trackCoverUrl = 'data:image/png;base64,' + GLib.base64_encode(bytes);
+            }
+            player.emit('changed');
+            // Check the painted content, not just the decoded texture. Shell
+            // can decode a portrait correctly and still stretch it to a square.
+            const deadline = GLib.get_monotonic_time() + 5000000;
+            while (true) {
+                await wait(50);
+                const image = card._icon.get_first_child();
+                const box = image?.mapped && image.content && image.has_allocation() && image.get_content_box();
+                if (box && image.get_paint_opacity() > 0 && box.get_height() > 0 &&
+                    Math.abs(box.get_width() / box.get_height() - width / height) < 0.03)
+                    break;
+                check(GLib.get_monotonic_time() < deadline,
+                    `Clock panel did not display ${width}×${height} artwork in proportion`);
+            }
+        }
+        const [, titleY] = card.titleLabel.get_transformed_position();
+        const [, controlsY] = card._mediaControls.get_transformed_position();
+        check(controlsY >= titleY + card.titleLabel.height, 'Controls crowd the media title');
+        card._playPauseButton.emit('clicked', 1);
+        check(player.status === 'Paused', 'Clock panel did not pause the player');
+    } finally {
+        media._remove(player);
+        GLib.unlink(path);
+    }
+}
+
 async function checkClockPanel() {
     const uuid = 'norvi-notifications@norvi.local';
     const location = `/usr/share/gnome-shell/extensions/${uuid}`;
@@ -57,6 +116,7 @@ async function checkClockPanel() {
     await wait(250);
     check(button.menu.isOpen && button._calendar.mapped && panel._list.mapped,
         'The clock did not open the calendar and notification tray');
+    await checkMedia(panel._media);
     button.menu.close();
     move(monitor.x + 200, monitor.y + 200);
     console.log('NORVI-SESSION clock panel loaded from the system package and opened from both entry points');

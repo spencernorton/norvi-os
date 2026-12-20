@@ -168,9 +168,8 @@
 .norvi-clock-compact .norvi-clock-long-time { font-size: 36px; }
 
 .norvi-media-section {
-    margin: 7px 0 0;
-    padding: 8px 4px;
-    border-top: 1px solid rgba(255, 255, 255, 0.10);
+    margin: 10px 0 0;
+    padding: 8px 4px 12px;
 }
 .norvi-media-section .media-message, .norvi-media-section .media-message:hover {
     padding: 0; margin: 0; border: 0; box-shadow: none; background-color: transparent;
@@ -178,27 +177,31 @@
 .norvi-media-section .media-message:focus {
     border-radius: 8px; box-shadow: inset 0 0 0 2px -st-accent-color;
 }
-.norvi-media-section .media-message .message-box { padding: 0; margin: 0; spacing: 10px; }
+.norvi-media-section .media-message .message-box { padding: 0; margin: 0; spacing: 14px; }
 .norvi-media-section .media-message .message-box .message-icon {
-    icon-size: 88px; min-width: 88px; min-height: 88px; margin: 0; padding: 0;
+    icon-size: 112px; margin: 0; padding: 0;
 }
-.norvi-media-section .media-message .message-box .message-themed-icon {
-    icon-size: 32px; border-radius: 8px; background-color: rgba(255, 255, 255, 0.08);
+.norvi-media-section .norvi-media-fallback {
+    icon-size: 32px; min-width: 84px; min-height: 84px;
+    border-radius: 12px; background-color: rgba(255, 255, 255, 0.08);
 }
-.norvi-media-section .media-message .message-content { spacing: 0; }
-.norvi-media-section .media-message .message-title { font-size: 17px; font-weight: 700; }
-.norvi-media-section .media-message .message-body { font-size: 13px; color: rgba(255, 255, 255, 0.80); }
+.norvi-media-section .media-message .message-box .message-content { spacing: 2px; }
+.norvi-media-section .media-message .message-title {
+    font-size: 17px; font-weight: 700; max-height: 2.85em;
+}
+.norvi-media-section .media-message .message-body { font-size: 14px; color: rgba(255, 255, 255, 0.80); }
+.norvi-media-footer { padding-top: 6px; spacing: 8px; }
 .norvi-media-source {
-    padding: 0; border: 0; border-radius: 4px; background-color: transparent; box-shadow: none;
+    padding: 4px; border: 0; border-radius: 8px; background-color: transparent; box-shadow: none;
     color: rgba(255, 255, 255, 0.66);
 }
 .norvi-media-source-line { spacing: 4px; }
 .norvi-media-source-line StIcon { icon-size: 10px; }
-.norvi-media-app { font-size: 12px; font-weight: 400; }
+.norvi-media-app { font-size: 13px; font-weight: 500; }
 .norvi-media-source.norvi-source-switch { min-height: 24px; }
 .norvi-media-source:hover { color: white; background-color: rgba(255, 255, 255, 0.08); }
 .norvi-media-section .message-media-control {
-    min-width: 26px; min-height: 30px; padding: 2px; border-radius: 99px;
+    min-width: 30px; min-height: 30px; padding: 2px; border-radius: 99px;
     background-color: transparent; color: rgba(255, 255, 255, 0.84);
 }
 .norvi-media-section .message-media-control StIcon { icon-size: 16px; }
@@ -211,8 +214,12 @@
 .norvi-media-source:focus, .norvi-media-section .message-media-control:focus {
     box-shadow: inset 0 0 0 2px -st-accent-color;
 }
-.norvi-clock-compact .norvi-media-section { margin: 4px 0 0; }
+.norvi-clock-compact .norvi-media-section { margin: 2px 0 0; padding: 4px; }
 .norvi-clock-compact .norvi-media-section .media-message .message-box .message-icon {
-    icon-size: 72px; min-width: 72px; min-height: 72px;
+    icon-size: 84px;
 }
-.norvi-clock-compact .norvi-media-section .media-message .message-box .message-themed-icon { icon-size: 28px; }
+.norvi-clock-compact .norvi-media-section .norvi-media-fallback {
+    icon-size: 28px; min-width: 72px; min-height: 72px;
+}
+.norvi-clock-compact .norvi-media-section .media-message .message-title { max-height: 1.45em; }
+.norvi-clock-compact .norvi-media-footer { padding-top: 2px; }
