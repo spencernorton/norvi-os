@@ -156,6 +156,20 @@ function createEnv() {
     };
 
     const Clutter = {
+        Timeline: class extends Emitter {
+            static new_for_actor() { return new this(); }
+            set_repeat_count(count) { this.repeat = count; }
+            start() { this.playing = true; }
+            stop() { this.playing = false; }
+            is_playing() { return !!this.playing; }
+            get_delta() { return this.delta; }
+            tick(delta) {
+                if (this.playing) {
+                    this.delta = delta;
+                    this.emit('new-frame');
+                }
+            }
+        },
         ActorAlign: {FILL: 0, START: 1, CENTER: 2, END: 3},
         Orientation: {HORIZONTAL: 0, VERTICAL: 1},
         TextDirection: {LTR: 1, RTL: 2},
@@ -1046,41 +1060,100 @@ test('levels follow the open menu, motion setting, routes and mute without chang
     assert.equal(jobs.length, 0);
     qsMenu.open();
     assert.deepEqual(jobs[0].argv.slice(-2), ['test.monitor', '']);
+    const {clock, tracks: [out, input]} = ext._meter;
+    jobs[0].send('0 0');
+    assert.equal(clock.is_playing(), false);
     jobs[0].send('255 0');
     jobs[0].send('255 0');
+    assert.equal(draws, 0);
+    clock.tick(8);
+    assert.equal(draws, 0);
+    clock.tick(8);
     assert.equal(draws, 1);
+    assert.ok(out.drawn > 0 && out.drawn < 0.2);
+    for (let i = 0; i < 4; i++) {
+        const prev = out.drawn;
+        clock.tick(16);
+        assert.ok(out.drawn > prev && out.drawn < 1);
+    }
+    const risen = out.drawn;
+    assert.ok(risen > 0.7 && risen < 0.85);
+    assert.equal(input.drawn, 0);
+    for (let i = 0; i < 20; i++)
+        clock.tick(16);
+    assert.equal(out.drawn, 1);
+    assert.equal(clock.is_playing(), false);
+    const settledDraws = draws;
+    jobs[0].send('255 0');
+    assert.equal(clock.is_playing(), false);
+    clock.tick(16);
+    assert.equal(draws, settledDraws);
     assert.equal(Math.max(...arcs.map(([x, , r]) => x + r)), 80);
     assert.equal(env.outSlider.slider.value, 0.6);
+    // Release more gently, settle at exact silence, and keep the same
+    // response over 80 ms even if several frames were dropped.
+    jobs[0].send('0 0');
+    clock.tick(80);
+    assert.ok(out.drawn < 1 && out.drawn > 1 - risen);
+    clock.tick(500);
+    assert.equal(out.drawn, 0);
+    assert.equal(clock.is_playing(), false);
+    jobs[0].send('255 0');
+    clock.tick(80);
+    assert.ok(Math.abs(out.drawn - risen) < 1e-6);
+    jobs[0].send('0 0');
+    clock.tick(16);
+    assert.ok(out.drawn > 0 && out.drawn < 1);
     const level = new env.MixerSourceOutput({id: 210, name: 'Meter', appId: 'org.gnome.VolumeControl'});
     control.addStream(level);
     env.flush();
     assert.equal(jobs.length, 1);
     const recording = new env.MixerSourceOutput({id: 211, name: 'Voice'});
     recording.get_index = () => 99;
+    const beforeInput = draws;
     control.addStream(recording);
     env.flush();
     assert.ok(jobs[0].cancel.cancelled && jobs[0].exited);
     assert.deepEqual(jobs[1].argv.slice(-3), ['test.monitor', '42', '99']);
+    ext._meter.clock.tick(80);
+    assert.equal(ext._meter.tracks[0].drawn, out.drawn);
+    assert.equal(draws, beforeInput);
     jobs[0].send('255 255');
-    assert.equal(draws, 2);
+    clock.tick(16);
+    assert.equal(clock.is_playing(), false);
+    assert.equal(draws, beforeInput);
     jobs[1].send('0 0');
+    ext._meter.clock.tick(500);
+    assert.equal(ext._meter.tracks[0].drawn, 0);
+    assert.equal(ext._meter.clock.is_playing(), false);
     assert.equal(ext._inDevice._live.visible, true);
     jobs[1].send('0 128');
-    assert.equal(draws, 3);
+    const micClock = ext._meter.clock;
+    micClock.tick(16);
+    assert.equal(draws, beforeInput + 2);
+    assert.ok(ext._meter.tracks[1].drawn > 0 && ext._meter.tracks[1].drawn < 0.5);
     assert.equal(env.inSlider.slider.value, 0.6);
     mic.is_muted = true;
     control.emit('stream-changed', mic.get_id());
     env.flush();
     assert.deepEqual(jobs[2].argv.slice(-2), ['test.monitor', '']);
     assert.ok(jobs[1].exited);
+    assert.equal(micClock.is_playing(), false);
+    assert.equal(ext._meter.tracks[1].drawn, 0);
     assert.equal(ext._inDevice._live.visible, true);
+    jobs[2].send('100 0');
+    const reducedClock = ext._meter.clock;
     motion.enable_animations = false;
     motion.emit('notify::enable-animations');
     assert.ok(jobs[2].exited);
+    assert.equal(reducedClock.is_playing(), false);
     motion.enable_animations = true;
     motion.emit('notify::enable-animations');
+    jobs[3].send('100 0');
+    const menuClock = ext._meter.clock;
     qsMenu.close();
     assert.ok(jobs[3].exited);
+    assert.equal(menuClock.is_playing(), false);
     sink.state = 2;
     qsMenu.open();
     assert.equal(jobs.length, 4);

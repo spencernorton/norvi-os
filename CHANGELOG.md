@@ -4,7 +4,7 @@ All notable changes to NorviOS are documented here.
 
 ## Unreleased
 
-- Show playback and microphone activity inside the filled volume tracks while Quick Access is open. The microphone indicator stays on during silence. Reduced motion keeps both tracks still.
+- Show playback and microphone activity inside the filled volume tracks while Quick Access is open. Both highlights rise smoothly and fade more gradually between readings. The microphone indicator stays on during silence. Reduced motion keeps both tracks still.
 
 - Let Settings discover optional Quick Access toggles and place them alongside the three built-in toggles in any order. Existing layouts keep their order until edited.
 
