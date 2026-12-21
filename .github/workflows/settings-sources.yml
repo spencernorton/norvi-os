@@ -32,7 +32,11 @@ jobs:
           apt-get update -qq
           apt-get install -y --no-install-recommends build-essential dpkg-dev debhelper dh-python python3 curl ca-certificates
           case "$COMPONENT" in
-            gnome-control-center) apt-get build-dep -y --no-install-recommends gnome-control-center ;;
+            gnome-control-center)
+              apt-get build-dep -y --no-install-recommends gnome-control-center
+              apt-get install -y --no-install-recommends python3-gi desktop-file-utils
+              python3 -IB -m unittest discover -s desktop/sources/gnome-control-center/tests
+              ;;
             desktop-icons) apt-get build-dep -y --no-install-recommends gnome-shell-ubuntu-extensions ;;
           esac
       - name: Build from distributable source
@@ -50,3 +54,18 @@ jobs:
           dpkg-source --no-check -x /tmp/producer/*.dsc /tmp/rebuild
           cd /tmp/rebuild
           dpkg-buildpackage -us -uc -b
+      - name: Verify the Settings package pair
+        if: matrix.package == 'gnome-control-center'
+        shell: bash
+        run: |
+          set -euo pipefail
+          panel=desktop/sources/gnome-control-center/native
+          stage=$(mktemp -d)
+          program=(/tmp/gnome-control-center_*.deb)
+          data=(/tmp/gnome-control-center-data_*.deb)
+          test "$(dpkg-deb -f "${program[@]}" Version)" = "$(dpkg-deb -f "${data[@]}" Version)"
+          dpkg-deb -x "${program[@]}" "$stage"
+          cmp "$panel/ai_access.py" "$stage/usr/libexec/norvi-ai-access"
+          desktop-file-validate "$stage/usr/share/applications/gnome-ai-access-panel.desktop"
+          dpkg-deb -x "${data[@]}" "$stage"
+          test -s "$stage/usr/share/icons/hicolor/scalable/apps/org.gnome.Settings-ai-access-symbolic.svg"

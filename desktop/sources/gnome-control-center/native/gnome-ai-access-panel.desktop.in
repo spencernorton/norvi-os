@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=AI Access
+Comment=Check local AI sessions, tool availability and access limits
+Exec=gnome-control-center ai-access
+Icon=org.gnome.Settings-ai-access-symbolic
+Terminal=false
+Type=Application
+NoDisplay=true
+StartupNotify=true
+Categories=GNOME;GTK;Settings;DesktopSettings;X-GNOME-Settings-Panel;X-GNOME-AccountSettings;
+OnlyShowIn=GNOME;Unity;
+Keywords=AI;Access;Agents;Sessions;App permissions;Screen;Workspace;Claude;Codex;Helios;
