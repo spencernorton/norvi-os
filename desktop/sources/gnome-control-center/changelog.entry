@@ -1,7 +1,8 @@
-gnome-control-center (1:50.3-0ubuntu0.2+norvi0.24) resolute; urgency=medium
+gnome-control-center (1:50.3-0ubuntu0.3+norvi0.20~ai1) resolute; urgency=medium
 
+  * Rebase the desktop panels on the Ubuntu 50.3 update.
+  * Add read-only AI Access with local session status and tool discovery.
   * Integrate Wallpaper into Appearance and add the native Icons panel.
-  * Require the matching panel artwork when Ubuntu offers newer data.
-  * Expose the panel capability and recommend the corresponding services.
+  * Require the matching panel artwork and recommend the companion services.
 
- -- NorviTech <apt@globalentry.systems>  Sun, 06 Dec 2026 02:00:00 +0000
+ -- NorviTechGH <12041021+NorviTechGH@users.noreply.github.com>  Mon, 21 Dec 2026 18:00:00 +0000

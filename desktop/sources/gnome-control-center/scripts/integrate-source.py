@@ -229,18 +229,24 @@ cc_application_startup (GApplication *application)'''
                         'extern GType cc_background_panel_get_type (void);\n'
                         'extern GType cc_wallpaper_panel_get_type (void);\n'
                         'extern GType cc_icons_panel_get_type (void);\n'
-                        'extern GType cc_lock_screen_panel_get_type (void);', path)
+                        'extern GType cc_lock_screen_panel_get_type (void);\n'
+                        'extern GType cc_ai_access_panel_get_type (void);', path)
     anchor = '  PANEL_TYPE("background",       cc_background_panel_get_type,           NULL),'
     text = replace_once(text, anchor, anchor + '\n'
                               '  PANEL_TYPE("wallpaper",        cc_background_panel_get_type,           NULL),\n'
                               '  PANEL_TYPE("icons",            cc_icons_panel_get_type,                NULL),\n'
                               '  PANEL_TYPE("lock-screen",      cc_lock_screen_panel_get_type,          NULL),', path)
+    anchor = '  PANEL_TYPE("applications",     cc_applications_panel_get_type,         NULL),'
+    text = replace_once(text, anchor, anchor + '\n'
+                        '  PANEL_TYPE("ai-access",        cc_ai_access_panel_get_type,            NULL),', path)
     # Sharing and Online Accounts are unregistered entirely.
     text = replace_once(text, '  PANEL_TYPE("online-accounts",  cc_online_accounts_panel_get_type,      NULL),\n', '', path)
     edits[path] = replace_once(text, '  PANEL_TYPE("sharing",          cc_sharing_panel_get_type,              cc_sharing_panel_static_init_func),\n', '', path)
     path = source / 'shell/cc-panel-list.c'
     text = replace_once(path.read_text(), '  "background",',
                               '  "background",\n  "icons",\n  "lock-screen",', path)
+    text = replace_once(text, '  "applications",\n  "notifications",',
+                        '  "applications",\n  "ai-access",\n  "notifications",', path)
     text = replace_once(text, '  "online-accounts",\n', '', path)
     edits[path] = replace_once(text, '  "sharing",\n', '', path)
     path = source / 'po/POTFILES.in'
@@ -252,7 +258,7 @@ cc_application_startup (GApplication *application)'''
     shutil.copytree(native, destination)
     for path, text in edits.items():
         path.write_text(text)
-    print(f'Integrated Wallpaper, Icons, Lock Screen, and Screen Time into {source}')
+    print(f'Integrated Wallpaper, Icons, Lock Screen, AI Access and Screen Time into {source}')
 
 
 if __name__ == '__main__':

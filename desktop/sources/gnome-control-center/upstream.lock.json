@@ -1,12 +1,12 @@
 {
   "distribution": "Ubuntu 26.04",
   "source_package": "gnome-control-center",
-  "source_version": "1:50.3-0ubuntu0.2",
-  "base_url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/g/gnome-control-center/",
+  "source_version": "1:50.3-0ubuntu0.3",
+  "base_url": "https://snapshot.ubuntu.com/ubuntu/20261220T000000Z/pool/main/g/gnome-control-center/",
   "files": [
     {
-      "name": "gnome-control-center_50.3-0ubuntu0.2.dsc",
-      "sha256": "5492fede7a7499080ef0b7f375c32c24894bad43504199229a1a68d564ab5562"
+      "name": "gnome-control-center_50.3-0ubuntu0.3.dsc",
+      "sha256": "28a04dcfb4cb8762749e24a2c59c66ea4ae588f3cec5c8cbc98641a2274610bf"
     },
     {
       "name": "gnome-control-center_50.3.orig.tar.xz",
@@ -14,9 +14,9 @@
       "size": 7106028
     },
     {
-      "name": "gnome-control-center_50.3-0ubuntu0.2.debian.tar.xz",
-      "sha256": "1a3f03ee31cad2a2652727919ce50ef41a3a71278ae565051444e765ea38150b",
-      "size": 115480
+      "name": "gnome-control-center_50.3-0ubuntu0.3.debian.tar.xz",
+      "sha256": "50b63fdfb8c51056fc9230120d0f6c6af66190271ec918806d05c7cd633f9bcd",
+      "size": 115896
     }
   ]
 }

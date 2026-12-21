@@ -200,3 +200,7 @@ it on pause, move or disconnect. Both links request passive operation.
 Muting clears that track. Closing the sheet, turning animations off or
 disabling the extension stops the helper. If metering fails the stock
 controls continue to work.
+
+## Local AI status
+
+The [native Settings package sources](../desktop/sources/README.md#ai-access) include a read-only AI Access panel. It separates active Helios turns from open terminal programs and lists tools declared by supported installed apps. Settings starts short-lived readers while the panel is open. Existing apps continue to manage their own permissions. The branding and desktop installers leave those permissions alone.
