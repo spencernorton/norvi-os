@@ -84,6 +84,68 @@ Keep the reversal record and the saved pre-install stylesheets. They tell the
 uninstaller what was yours before installation. Do not delete them as cache.
 The installers themselves do not access the network.
 
+## Hardware accent lighting
+
+In a NorviOS build with the native Appearance panel, open **Settings →
+Appearance → Hardware Lighting**. Expand **Device settings** and choose
+**Find devices**. Select the devices you want, set **Brightness**, and turn on
+**Match accent color**. The selection belongs to this account on this machine.
+Identical devices with the same controller name can share a switch.
+
+The service applies the desktop's color at sign-in, when the accent changes,
+and after wake. Turning off **Match accent color** stops future updates. OpenRGB
+runs only for a scan or an update. **Find devices** combines compatible OpenRGB
+controllers with RGB keyboards and mice exposed by ckb-next. OpenRGB uses
+Static mode where available and Direct mode on devices that offer it. A
+cooler wired to a motherboard uses that board's lighting controller.
+Discovery respects the drivers and permissions on the machine. Use one
+lighting controller per physical device.
+
+### Standalone setup
+
+The user service also works independently of the NorviOS Settings panel on
+Linux sessions that publish an accent through the XDG Settings portal.
+
+Use `python3-gi` and the drivers for your devices with the account's existing
+device permissions. OpenRGB is optional when ckb-next controls all your devices.
+Prepare an OpenRGB configuration in the directory below with the detectors
+and zone sizes for your lighting. Run
+`openrgb --noautoconnect --config "$rgb_config/openrgb" --list-devices` to see
+controller names. Use `--list-detailed` when available to see zones and check
+for Static or Direct mode. A cooler wired to the motherboard uses the matching
+controller. Select complete device names. A name can match several identical
+DIMMs. Each selected controller's configured LEDs follow the accent.
+
+```sh
+rgb_config="${XDG_CONFIG_HOME:-$HOME/.config}/norvi-accent-rgb"
+install -d -m 700 "$rgb_config/openrgb"
+# Put the lighting configuration in "$rgb_config/openrgb".
+# Replace the example device name with the name reported by OpenRGB.
+cat > "$rgb_config/targets.json" <<'EOF'
+{"devices": ["Example RGB memory"], "enabled": true, "brightness": 100}
+EOF
+install -Dm644 desktop/accent-rgb/sync.py "$HOME/.local/libexec/norvi-accent-rgb"
+install -Dm644 desktop/accent-rgb/norvi-accent-rgb.service \
+  "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/norvi-accent-rgb.service"
+systemctl --user daemon-reload
+systemctl --user enable --now norvi-accent-rgb.service
+```
+
+Add an `openrgb` field to `targets.json` to select a specific executable.
+For ckb-next, use the exact model reported by the driver as the device name.
+The service uses the running ckb-next daemon for those models.
+Use `journalctl --user -u norvi-accent-rgb.service` to see which controllers
+received updates. The controllers retain their current lighting after syncing
+stops. To remove the service while keeping your lighting configuration,
+run these commands.
+
+```sh
+systemctl --user disable --now norvi-accent-rgb.service
+rm -- "$HOME/.local/libexec/norvi-accent-rgb" \
+  "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/norvi-accent-rgb.service"
+systemctl --user daemon-reload
+```
+
 ## Rollback and upgrades
 
 ```bash
