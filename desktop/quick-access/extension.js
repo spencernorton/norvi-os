@@ -8,6 +8,7 @@
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import Gvc from 'gi://Gvc';
 import Meta from 'gi://Meta';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
@@ -44,6 +45,34 @@ const MAX_IGNORED_STREAMS = 512;
 // Quick Access set are never hidden. They are parked in a hidden holder outside
 // the grid instead, still updating themselves, and return with their column
 // span on disable.
+
+function isRecordingClient(stream) {
+    return !!stream.get_name() && !LEVEL_METERS.includes(stream.get_application_id());
+}
+
+// Draw into the existing 6px track after Shell paints it. The usable width
+// ends at the near edge of the handle, even for amplified volume or RTL.
+// Neither the adjustment, hit area nor accessible value is touched.
+function paintActivity(slider, peak) {
+    if (!peak || !slider.value)
+        return;
+    const [width, height] = slider.get_surface_size();
+    const node = slider.get_theme_node();
+    const thickness = node.get_length('-barlevel-height');
+    const handle = node.get_length('-slider-handle-radius');
+    const length = (width - 2 * handle) * slider.value / slider.maximumValue * peak;
+    if (length < 1 || thickness <= 0)
+        return;
+    const cr = slider.get_context();
+    const radius = Math.min(length, thickness) / 2;
+    const x = slider.get_text_direction() === Clutter.TextDirection.RTL ? width - length : 0;
+    const y = height / 2;
+    cr.setSourceRGBA(195 / 255, 173 / 255, 1, 1);
+    cr.arc(x + length - radius, y, radius, -Math.PI / 2, Math.PI / 2);
+    cr.arc(x + radius, y, radius, Math.PI / 2, 3 * Math.PI / 2);
+    cr.fill();
+    cr.$dispose();
+}
 
 // The label GNOME's sound menus show for a device.
 function deviceLabel(device) {
@@ -307,6 +336,9 @@ export default class NorviQuickAccess extends Extension {
             this);
         this._syncPrivacy(true);
 
+        this._motion = St.Settings.get();
+        this._motion.connectObject('notify::enable-animations', () => this._syncActivity(), this);
+
         // Open in the clock panel's column instead of under the button.
         this._anchor = new St.Widget({width: 1, height: 1, reactive: false});
         Main.uiGroup.add_child(this._anchor);
@@ -316,6 +348,7 @@ export default class NorviQuickAccess extends Extension {
                 this._flushSync();
                 this._place();
             }
+            this._syncActivity();
         }, this);
         global.display.connectObject('workareas-changed', () => {
             if (this._menu.isOpen)
@@ -446,6 +479,8 @@ export default class NorviQuickAccess extends Extension {
             this._syncPrivacy(devices);
         else if (devices)
             this._syncDevices();
+        if (this._menu.isOpen && (privacy || devices))
+            this._syncActivity();
     }
 
     // Whether an application is recording. GNOME counts every capture
@@ -455,8 +490,7 @@ export default class NorviQuickAccess extends Extension {
     _micLive() {
         if (!this._control || !this._items?.inSlider?._stream)
             return false;
-        return this._control.get_source_outputs().some(output =>
-            !!output.get_name() && !LEVEL_METERS.includes(output.get_application_id()));
+        return this._control.get_source_outputs().some(isRecordingClient);
     }
 
     _syncPrivacy(includeDevices = false) {
@@ -475,6 +509,97 @@ export default class NorviQuickAccess extends Extension {
             this._inDevice._live.visible = micLive;
         if (includeDevices)
             this._syncDevices();
+    }
+
+    // The menu, Gvc and motion preference drive this. No per-frame tick,
+    // polling or persistent audio connection. Gvc only supplies running state
+    // for sinks. The helper verifies the source and pause state of each client.
+    _syncActivity() {
+        if (!this._menu.isOpen || !this._motion.enable_animations) {
+            this._stopActivity();
+            return;
+        }
+        const sink = this._control.get_default_sink();
+        const source = this._control.get_default_source();
+        const audible = stream => stream && !stream.is_muted && stream.volume > 0;
+        const output = audible(sink) && sink.state === Gvc.MixerStreamState.RUNNING
+            ? sink.get_name() + '.monitor' : '';
+        const clients = audible(source) && this._inDevice?._live.visible
+            ? this._control.get_source_outputs().filter(isRecordingClient)
+                .map(stream => String(stream.get_index())).sort() : [];
+        const input = clients.length ? String(source.get_index()) : '';
+        const args = [output, input, ...clients];
+        const key = JSON.stringify(args);
+        if (key === this._activityKey)
+            return;
+        this._stopActivity();
+        if (!output && !input)
+            return;
+
+        // Don't retry a missing or failed meter on its own mixer events.
+        this._activityKey = key;
+        try {
+            const process = Gio.Subprocess.new(
+                ['/usr/bin/python3', '-I', '-S', this.path + '/peaks.py', ...args],
+                Gio.SubprocessFlags.STDOUT_PIPE);
+            const pipe = new Gio.DataInputStream({base_stream: process.get_stdout_pipe()});
+            const meter = {process, pipe, cancel: new Gio.Cancellable(), tracks: []};
+            this._meter = meter;
+            for (const slider of [this._items.outSlider.slider, this._items.inSlider.slider]) {
+                const track = {slider, peak: 0};
+                track.id = slider.connect_after('repaint', () => paintActivity(slider, track.peak));
+                meter.tracks.push(track);
+            }
+            this._readPeaks(meter);
+        } catch (error) {
+            this._releaseMeter();
+            console.warn('Quick Access level meter unavailable', error.message);
+        }
+    }
+
+    _readPeaks(meter) {
+        meter.pipe.read_line_async(GLib.PRIORITY_DEFAULT, meter.cancel, (stream, result) => {
+            let line;
+            try {
+                [line] = stream.read_line_finish_utf8(result);
+            } catch {
+                line = null;
+            }
+            if (meter !== this._meter)
+                return;
+            if (!line || !/^\d{1,3} \d{1,3}$/.test(line)) {
+                this._releaseMeter();
+                return;
+            }
+            const values = line.split(' ').map(Number);
+            for (const [i, track] of meter.tracks.entries()) {
+                const peak = Math.min(values[i], 255) / 255;
+                if (peak !== track.peak) {
+                    track.peak = peak;
+                    track.slider.queue_repaint();
+                }
+            }
+            this._readPeaks(meter);
+        });
+    }
+
+    _releaseMeter() {
+        const meter = this._meter;
+        if (!meter)
+            return;
+        this._meter = null;
+        meter.cancel.cancel();
+        meter.process.force_exit();
+        for (const {slider, id, peak} of meter.tracks) {
+            slider.disconnect(id);
+            if (peak)
+                slider.queue_repaint();
+        }
+    }
+
+    _stopActivity() {
+        this._activityKey = null;
+        this._releaseMeter();
     }
 
     // Keep the trailing-items, in order, as the last children of the right
@@ -940,6 +1065,9 @@ export default class NorviQuickAccess extends Extension {
             return;
         this._setupDone = false;
 
+        this._stopActivity();
+        this._motion?.disconnectObject(this);
+        this._motion = null;
         this._menu.close(PopupAnimation.NONE);
         Main.panel._rightBox.disconnectObject(this);
         global.display.disconnectObject(this);

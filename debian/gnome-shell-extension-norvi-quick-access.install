@@ -1,4 +1,5 @@
 desktop/quick-access/*.js usr/share/gnome-shell/extensions/norvi-quick-access@norvi.local/
+desktop/quick-access/peaks.py usr/share/gnome-shell/extensions/norvi-quick-access@norvi.local/
 desktop/quick-access/stylesheet.css usr/share/gnome-shell/extensions/norvi-quick-access@norvi.local/
 desktop/quick-access/metadata.json usr/share/gnome-shell/extensions/norvi-quick-access@norvi.local/
 desktop/quick-access/icons/*.svg usr/share/gnome-shell/extensions/norvi-quick-access@norvi.local/icons/
