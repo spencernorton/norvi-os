@@ -179,6 +179,11 @@ Bluetooth, Night Light and Do Not Disturb. A dot on the button shows when a
 microphone, camera or screen share is in use. It replaces Power Only Quick
 Settings, so turn that off.
 
+With animations enabled, a lighter purple fill inside each volume track
+shows playback or microphone activity while the sheet is open. The handle
+still shows the volume setting. The amber microphone label stays visible
+while an app is using the microphone, including during silence.
+
 ```bash
 sudo apt install gnome-shell-extension-norvi-quick-access
 gnome-extensions disable power-only-quicksettings@spencercnorton.github.io

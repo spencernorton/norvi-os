@@ -160,7 +160,7 @@ Description: Calendar, media and notifications for the GNOME clock menu
 Package: gnome-shell-extension-norvi-quick-access
 Architecture: all
 Section: gnome
-Depends: ${misc:Depends}, gnome-shell (>= 50~), gnome-shell (<< 51~)
+Depends: ${misc:Depends}, libpulse0, python3, gnome-shell (>= 50~), gnome-shell (<< 51~)
 Recommends: norvi-archive-keyring
 Description: Sound, Bluetooth and display toggles beside the GNOME clock
  Replaces the top-bar system menu with a button to the left of the clock.

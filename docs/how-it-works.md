@@ -181,3 +181,22 @@ before the first install, and nothing more:
 
 `desktop/test-blacklist-merge.sh` and `desktop/test-uninstall-restore.sh` pin
 those rules against a stubbed `gsettings` and a scratch directory.
+
+## Quick Access audio levels
+
+The optional Quick Access extension draws a lighter segment over the filled
+part of each stock volume slider. It follows the actual handle geometry,
+including amplified volume and right-to-left layouts. It never sets volume
+or moves a handle. The microphone privacy cue follows application use
+independently of signal level.
+
+While the menu is open and animations are enabled, the Shell mixer can
+start one short-lived Python helper for both tracks. It asks the PulseAudio
+server for mono peaks at 12 Hz using the same level-meter protocol as Sound
+settings. Only changed pairs of numbers go to Shell. No audio is stored.
+The output meter follows a playing sink's monitor. The input meter requires
+an existing, unpaused recording client on that specific source and releases
+it on pause, move or disconnect. Both links request passive operation.
+Muting clears that track. Closing the sheet, turning animations off or
+disabling the extension stops the helper. If metering fails the stock
+controls continue to work.

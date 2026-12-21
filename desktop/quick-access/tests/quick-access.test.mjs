@@ -586,7 +586,11 @@ function createEnv() {
     }
 
     globalThis.global = {stage: {}, display, compositor: {get_laters: () => laters}};
+    const motion = new Emitter();
+    motion.enable_animations = true;
+    St.Settings = {get: () => motion};
     globalThis.__QA_TEST_MODULES__ = {
+        'gi://Gvc': {default: {MixerStreamState: {RUNNING: 1}}},
         'gi://Clutter': {default: Clutter},
         'gi://Gio': {default: Gio},
         'gi://GLib': {default: GLib},
@@ -633,7 +637,7 @@ function createEnv() {
     };
 
     return {
-        counts, reset, flush, leaks, settings, control, qs, qsMenu, grid, rightBox, clockBox,
+        counts, reset, flush, leaks, settings, control, qs, qsMenu, grid, rightBox, clockBox, motion, Gio,
         outSlider, inSlider, bluetooth, nightLight, dnd, bgApps, makeToggle, seedAudio,
         setTrack: v => { trackActors = v; },
         GLib, MixerSink, MixerSource, MixerSinkInput, MixerSourceOutput, MixerEventRole, UntypedStream, UIDevice,
@@ -994,4 +998,103 @@ test('disable/re-enable, mid-burst disable, active recording across disable, and
     ext.disable();
     env.qs._backgroundApps = savedBg;
     assert.deepEqual(env.leaks(ext), {timeouts: 0, idles: 0, laters: 0, sigs: 0, actors: 0});
+});
+
+test('levels follow the open menu, motion setting, routes and mute without changing volume', async () => {
+    const env = createEnv();
+    const {sinkDac: sink, srcMic1: mic} = env.seedAudio();
+    const {Gio, control, qsMenu, motion} = env;
+    const Extension = await loadExtension();
+    const ext = new Extension();
+    const jobs = [];
+    Gio.SubprocessFlags = {STDOUT_PIPE: 1};
+    Gio.Subprocess = {
+        new(argv) {
+            const job = {argv, get_stdout_pipe: () => job, force_exit() { this.exited = true; }};
+            jobs.push(job);
+            return job;
+        },
+    };
+    Gio.Cancellable = class { cancel() { this.cancelled = true; } };
+    Gio.DataInputStream = class {
+        constructor({base_stream: job}) { this.job = job; }
+        read_line_async(_priority, cancel, callback) {
+            this.job.cancel = cancel;
+            this.job.send = line => callback(this, line);
+        }
+        read_line_finish_utf8(line) { return [line]; }
+    };
+    let draws = 0;
+    const arcs = [];
+    for (const slider of [env.outSlider.slider, env.inSlider.slider]) {
+        Object.assign(slider, {
+            value: 0.6, maximumValue: 1.5,
+            connect_after: slider.connect,
+            get_surface_size: () => [216, 20],
+            get_theme_node: () => ({get_length: name => name === '-barlevel-height' ? 6 : 8}),
+            get_text_direction: () => 0,
+            get_context: () => ({
+                setSourceRGBA() {}, arc: (...args) => arcs.push(args), fill() {}, $dispose() {},
+            }),
+            queue_repaint() { draws++; this.emit('repaint'); },
+        });
+    }
+    Object.assign(sink, {state: 1, volume: 100, get_name: () => 'test'});
+    Object.assign(mic, {volume: 100, get_index: () => 42});
+    ext.enable();
+    env.flush();
+    assert.equal(jobs.length, 0);
+    qsMenu.open();
+    assert.deepEqual(jobs[0].argv.slice(-2), ['test.monitor', '']);
+    jobs[0].send('255 0');
+    jobs[0].send('255 0');
+    assert.equal(draws, 1);
+    assert.equal(Math.max(...arcs.map(([x, , r]) => x + r)), 80);
+    assert.equal(env.outSlider.slider.value, 0.6);
+    const level = new env.MixerSourceOutput({id: 210, name: 'Meter', appId: 'org.gnome.VolumeControl'});
+    control.addStream(level);
+    env.flush();
+    assert.equal(jobs.length, 1);
+    const recording = new env.MixerSourceOutput({id: 211, name: 'Voice'});
+    recording.get_index = () => 99;
+    control.addStream(recording);
+    env.flush();
+    assert.ok(jobs[0].cancel.cancelled && jobs[0].exited);
+    assert.deepEqual(jobs[1].argv.slice(-3), ['test.monitor', '42', '99']);
+    jobs[0].send('255 255');
+    assert.equal(draws, 2);
+    jobs[1].send('0 0');
+    assert.equal(ext._inDevice._live.visible, true);
+    jobs[1].send('0 128');
+    assert.equal(draws, 3);
+    assert.equal(env.inSlider.slider.value, 0.6);
+    mic.is_muted = true;
+    control.emit('stream-changed', mic.get_id());
+    env.flush();
+    assert.deepEqual(jobs[2].argv.slice(-2), ['test.monitor', '']);
+    assert.ok(jobs[1].exited);
+    assert.equal(ext._inDevice._live.visible, true);
+    motion.enable_animations = false;
+    motion.emit('notify::enable-animations');
+    assert.ok(jobs[2].exited);
+    motion.enable_animations = true;
+    motion.emit('notify::enable-animations');
+    qsMenu.close();
+    assert.ok(jobs[3].exited);
+    sink.state = 2;
+    qsMenu.open();
+    assert.equal(jobs.length, 4);
+    sink.state = 1;
+    control.emit('stream-changed', sink.get_id());
+    env.flush();
+    jobs[4].send(null);
+    assert.ok(jobs[4].exited);
+    control.emit('stream-changed', sink.get_id());
+    env.flush();
+    assert.equal(jobs.length, 5);
+    qsMenu.close();
+    qsMenu.open();
+    ext.disable();
+    assert.ok(jobs[5].exited);
+    assert.equal(env.leaks(ext).sigs, 0);
 });
