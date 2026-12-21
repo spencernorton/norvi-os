@@ -118,7 +118,7 @@ repository:
 | [SnipSnap](https://github.com/spencernorton/snipsnap) | Screenshot any region of any monitor on GNOME Wayland |
 
 
-The [native Settings sources](desktop/sources/README.md#ai-access) also include a read-only AI Access panel for local sessions and installed tools. This is a source preview. The desktop installers leave your existing Settings package in place.
+The [native Settings sources](desktop/sources/README.md#ai-access) also include a read-only AI Access panel for local sessions and installed tools. A separate [Settings candidate](docs/RELEASING.md#native-settings-candidate) is available for testing. The desktop installers leave your existing Settings package in place.
 
 ## Install
 

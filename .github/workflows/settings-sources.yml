@@ -35,7 +35,7 @@ jobs:
             gnome-control-center)
               apt-get build-dep -y --no-install-recommends gnome-control-center
               apt-get install -y --no-install-recommends python3-gi desktop-file-utils
-              python3 -IB -m unittest discover -s desktop/sources/gnome-control-center/tests
+              NORVI_OBSERVER_TEST_DIR=/opt python3 -IB -m unittest discover -s desktop/sources/gnome-control-center/tests
               ;;
             desktop-icons) apt-get build-dep -y --no-install-recommends gnome-shell-ubuntu-extensions ;;
           esac
@@ -54,18 +54,14 @@ jobs:
           dpkg-source --no-check -x /tmp/producer/*.dsc /tmp/rebuild
           cd /tmp/rebuild
           dpkg-buildpackage -us -uc -b
-      - name: Verify the Settings package pair
+      - name: Check the Settings packages and corresponding source
         if: matrix.package == 'gnome-control-center'
         shell: bash
-        run: |
-          set -euo pipefail
-          panel=desktop/sources/gnome-control-center/native
-          stage=$(mktemp -d)
-          program=(/tmp/gnome-control-center_*.deb)
-          data=(/tmp/gnome-control-center-data_*.deb)
-          test "$(dpkg-deb -f "${program[@]}" Version)" = "$(dpkg-deb -f "${data[@]}" Version)"
-          dpkg-deb -x "${program[@]}" "$stage"
-          cmp "$panel/ai_access.py" "$stage/usr/libexec/norvi-ai-access"
-          desktop-file-validate "$stage/usr/share/applications/gnome-ai-access-panel.desktop"
-          dpkg-deb -x "${data[@]}" "$stage"
-          test -s "$stage/usr/share/icons/hicolor/scalable/apps/org.gnome.Settings-ai-access-symbolic.svg"
+        run: desktop/sources/gnome-control-center/candidate.sh /tmp/producer /tmp /tmp/settings-pair
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.package == 'gnome-control-center'
+        with:
+          name: native-settings-candidate
+          path: /tmp/settings-pair/
+          if-no-files-found: error
+          retention-days: 14

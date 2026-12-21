@@ -207,4 +207,4 @@ controls continue to work.
 
 ## Local AI status
 
-The [native Settings package sources](../desktop/sources/README.md#ai-access) include a read-only AI Access panel. It separates active Helios turns from open terminal programs and lists tools declared by supported installed apps. Settings starts short-lived readers while the panel is open. Existing apps continue to manage their own permissions. The branding and desktop installers leave those permissions alone.
+The [native Settings package sources](../desktop/sources/README.md#ai-access) include a read-only AI Access panel. It separates active Helios turns from open terminal programs and lists tools declared by supported installed apps. Settings starts short-lived readers while the panel is open. It checks that Helios is fully installed and its observer files match the supported version before requesting live status. Existing apps continue to manage their own permissions. The branding and desktop installers leave those permissions alone.
