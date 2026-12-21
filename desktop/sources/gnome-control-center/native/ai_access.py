@@ -2,7 +2,6 @@
 """Local, read-only AI Access snapshots for Settings. Run with isolated Python."""
 
 import hashlib
-
 import os
 import re
 import sqlite3
@@ -129,7 +128,7 @@ def summaries(views, count, stamps):
 def helios(home):
     # Helios has no versioned observer interface yet. Only use the compatible
     # implementation, and treat older or changed formats as unavailable.
-    if not matches(ACTIVITY) or not matches(CHILDREN):
+    if not supported_observer():
         raise ValueError("unsupported activity reader")
     # Settings starts Python with -ISB. Add only the distribution package
     # directory after the standard library. Do not process site customizations.
@@ -235,6 +234,7 @@ def snapshot(home):
         TypeError,
         OSError,
         sqlite3.Error,
+        subprocess.SubprocessError,
         KeyError,
         IndexError,
         OverflowError,
@@ -266,6 +266,60 @@ CHILDREN = Source(
     BACKEND / "process/child_registry.py",
     "b995ed54d124546f7e09404a5f88e008554d884e30b077154491d376a2b113bb",
 )
+
+# Importing the observer also initializes three packages and loads paths.py.
+# Check the whole Helios import set, even when the report format is unchanged.
+PACKAGE = Source(
+    BACKEND.parent / "__init__.py",
+    "7df86aca78af279508b6116923046d2e7bffc5af4f73d9a95ffc2a27224ab4b6",
+)
+OBSERVER = (
+    ACTIVITY,
+    CHILDREN,
+    PACKAGE,
+    Source(
+        BACKEND / "__init__.py",
+        "b7b89e07deb8615d7e99c419532b332bc0349b25bb1de7c63ace305bffc2285e",
+    ),
+    Source(
+        BACKEND / "process/__init__.py",
+        "28f7df5bd4cc06be1e31ffa5e47a63fa164012c9181e8149f9b2e754aaf3789b",
+    ),
+    Source(
+        BACKEND.parent / "paths.py",
+        "e02089f41e908c9d1f4b85499d093f0d1a464cb555953870386d100d97eb33a3",
+    ),
+)
+
+
+def supported_observer():
+    if not all(matches(source) for source in OBSERVER):
+        return False
+    result = query(
+        "-W", "-f=${db:Status-Status} ${db:Status-Eflag}\\n${db-fsys:Files}", "helios"
+    )
+    status, _, files = result.stdout.partition("\n")
+    owned = {line.strip() for line in files.splitlines()}
+    return (
+        not result.returncode
+        and status == "installed ok"
+        and all(str(source.path) in owned for source in OBSERVER)
+    )
+
+
+def content_matches(source, data):
+    if source == PACKAGE:
+        # Allow a release to bump only its literal version. Keep every other
+        # byte, including the rest of the assignment, in the comparison.
+        data, count = re.subn(
+            rb'(?m)^__version__ = "[0-9][A-Za-z0-9.+~-]{0,63}"$',
+            b'__version__ = "VERSION"',
+            data,
+        )
+        if count != 1:
+            return False
+    return hashlib.sha256(data).hexdigest() == source.digest
+
 
 # Descriptive metadata from Norvi Office 1.7.2 and Helios 0.130.1.
 # A package with identical declarations can keep using its profile. Never
@@ -343,7 +397,7 @@ def matches(source):
             len(data) <= limit
             and os.path.samestat(info, latest)
             and info.st_ctime_ns == latest.st_ctime_ns
-            and hashlib.sha256(data).hexdigest() == source.digest
+            and content_matches(source, data)
         )
 
 

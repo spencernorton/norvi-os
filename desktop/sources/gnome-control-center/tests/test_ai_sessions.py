@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Display-only session status contract. Uses no live profiles, clients or approvals."""
 
 from contextlib import closing

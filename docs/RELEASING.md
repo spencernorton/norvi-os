@@ -33,6 +33,21 @@ under `## Unreleased` in the changelog until preparing a release.
 7. Verify download checksums and installation on a clean supported system.
    Update the website's guides and media when visible behavior changes.
 
+## Native Settings candidate
+
+The **Build desktop Settings sources** workflow retains a `native-settings-candidate` artifact for 14 days. It contains the amd64 program, the matching architecture-independent data package, their Debian sources in `source.tar.gz` and `SHA256SUMS.txt`. This separate candidate does not ship with a desktop tag.
+
+Use the artifact from the reviewed commit on `main`. Check its workflow conclusion, commit and checksums before testing. The checksums identify the files within that build. Archive signing is a separate distribution step.
+
+```sh
+sha256sum --check SHA256SUMS.txt
+tar -xzf source.tar.gz
+dpkg-source -x source/*.dsc rebuilt
+(cd rebuilt && dpkg-buildpackage -us -uc -b)
+```
+
+On a disposable Ubuntu 26.04 system with the [build dependencies](../desktop/sources/README.md), compare the full versions, including the epoch. Test both packages together on a clean installation and when upgrading. Check the launcher, Appearance, Icons and [AI Access](../desktop/sources/README.md#ai-access). Test a compatible Helios build and an older client without live reports. Restore the previous pair and confirm the previous Settings executable and preferences. Keep newer downstream builds in place.
+
 ## Clock panel and Quick Access packages
 
 Desktop release 1.5.1 ships the all-architecture metapackage and the independent clock-panel package; release 1.6.0 adds the independent Quick Access package. They build from the tagged source archive with `dpkg-buildpackage -A -us -uc`. Releases after 1.5.0 do not rebuild window glass: the upgrade test uses the published 1.5.0 window-glass package alongside the all-architecture packages.

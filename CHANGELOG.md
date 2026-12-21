@@ -4,6 +4,8 @@ All notable changes to NorviOS are documented here.
 
 ## Unreleased
 
+- Package the matching Settings program, data and sources together for testing. AI Access checks the installed Helios observer and its initialization files before reading live activity.
+
 - Add AI Access to the native Settings source package. It shows local session status, supported terminal clients and a searchable list of tools without changing app permissions.
 
 - Show playback and microphone activity inside the filled volume tracks while Quick Access is open. Both highlights rise smoothly and fade more gradually between readings. The microphone indicator stays on during silence. Reduced motion keeps both tracks still.
