@@ -194,6 +194,10 @@ While the menu is open and animations are enabled, the Shell mixer can
 start one short-lived Python helper for both tracks. It asks the PulseAudio
 server for mono peaks at 12 Hz using the same level-meter protocol as Sound
 settings. Only changed pairs of numbers go to Shell. No audio is stored.
+Both tracks share a display clock to ease between readings. The highlights
+rise quickly and fall more gradually. The clock stops once both levels
+settle, even during a steady tone.
+
 The output meter follows a playing sink's monitor. The input meter requires
 an existing, unpaused recording client on that specific source and releases
 it on pause, move or disconnect. Both links request passive operation.

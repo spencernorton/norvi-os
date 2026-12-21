@@ -50,6 +50,50 @@ function isRecordingClient(stream) {
     return !!stream.get_name() && !LEVEL_METERS.includes(stream.get_application_id());
 }
 
+// Smooth the 12 Hz peak samples with two cascaded low-pass filters. The
+// second stage rounds off direction changes. Use the exact solution over
+// elapsed milliseconds so a missed frame doesn't slow down the response.
+const ATTACK_MS = 28;
+const RELEASE_MS = 52;
+const SETTLED = 1 / 512; // less than one pixel even on a full track
+
+function advanceLevel(track, elapsed) {
+    const {target, envelope, peak} = track;
+    if (peak === target && envelope === target)
+        return false;
+
+    const t = elapsed / (target > envelope ? ATTACK_MS : RELEASE_MS);
+    const decay = Math.exp(-t);
+    track.envelope = target + (envelope - target) * decay;
+    track.peak = target + (peak - target + (envelope - target) * t) * decay;
+    const settled = Math.abs(track.envelope - target) < SETTLED &&
+        Math.abs(track.peak - target) < SETTLED;
+    if (settled)
+        track.envelope = track.peak = target;
+
+    if (settled || Math.abs(track.peak - track.drawn) >= SETTLED) {
+        track.drawn = track.peak;
+        track.slider.queue_repaint();
+    }
+    return !settled;
+}
+
+// Share one display clock between the tracks. Skip redundant paints on
+// fast displays and stop completely once both levels have settled.
+function animateLevels(meter) {
+    meter.elapsed += meter.clock.get_delta();
+    if (meter.elapsed < 12)
+        return;
+    let moving = false;
+    for (const track of meter.tracks) {
+        if (advanceLevel(track, meter.elapsed))
+            moving = true;
+    }
+    meter.elapsed = 0;
+    if (!moving)
+        meter.clock.stop();
+}
+
 // Draw into the existing 6px track after Shell paints it. The usable width
 // ends at the near edge of the handle, even for amplified volume or RTL.
 // Neither the adjustment, hit area nor accessible value is touched.
@@ -511,8 +555,8 @@ export default class NorviQuickAccess extends Extension {
             this._syncDevices();
     }
 
-    // The menu, Gvc and motion preference drive this. No per-frame tick,
-    // polling or persistent audio connection. Gvc only supplies running state
+    // The menu, Gvc and motion preference drive the audio connection.
+    // No polling or idle animation. Gvc only supplies running state
     // for sinks. The helper verifies the source and pause state of each client.
     _syncActivity() {
         if (!this._menu.isOpen || !this._motion.enable_animations) {
@@ -532,28 +576,52 @@ export default class NorviQuickAccess extends Extension {
         const key = JSON.stringify(args);
         if (key === this._activityKey)
             return;
-        this._stopActivity();
-        if (!output && !input)
+        if (!output && !input) {
+            this._stopActivity();
             return;
+        }
+
+        // Defer redraw until the new tracks are connected. DrawingArea
+        // can repaint synchronously while the old meter is detached.
+        const previous = this._meter?.tracks ?? [];
+        this._releaseMeter(false);
 
         // Don't retry a missing or failed meter on its own mixer events.
         this._activityKey = key;
         try {
+            const clock = Clutter.Timeline.new_for_actor(this._menu.box, 1000);
             const process = Gio.Subprocess.new(
                 ['/usr/bin/python3', '-I', '-S', this.path + '/peaks.py', ...args],
                 Gio.SubprocessFlags.STDOUT_PIPE);
             const pipe = new Gio.DataInputStream({base_stream: process.get_stdout_pipe()});
-            const meter = {process, pipe, cancel: new Gio.Cancellable(), tracks: []};
+            const meter = {process, pipe, cancel: new Gio.Cancellable(), tracks: [], clock, elapsed: 0};
             this._meter = meter;
-            for (const slider of [this._items.outSlider.slider, this._items.inSlider.slider]) {
-                const track = {slider, peak: 0};
-                track.id = slider.connect_after('repaint', () => paintActivity(slider, track.peak));
+            clock.set_repeat_count(-1);
+            meter.frameId = clock.connect('new-frame', () => animateLevels(meter));
+            // Restarting the helper for one device must not flash the
+            // other track off. Ease it to silence if no new peak arrives.
+            const sliders = [this._items.outSlider.slider, this._items.inSlider.slider];
+            for (const [i, slider] of sliders.entries()) {
+                const route = args[i];
+                const old = previous[i];
+                const drawn = route && route === old?.route ? old.drawn : 0;
+                const track = {slider, route, peak: drawn, envelope: drawn, target: 0, drawn};
+                track.id = slider.connect_after('repaint', () => paintActivity(slider, track.drawn));
                 meter.tracks.push(track);
+            }
+            if (meter.tracks.some(track => track.drawn)) {
+                // Allow one sample interval for the replacement helper.
+                meter.elapsed = -1000 / 12;
+                clock.start();
             }
             this._readPeaks(meter);
         } catch (error) {
             this._releaseMeter();
             console.warn('Quick Access level meter unavailable', error.message);
+        }
+        for (const [i, track] of previous.entries()) {
+            if (track.drawn && !this._meter?.tracks[i]?.drawn)
+                track.slider.queue_repaint();
         }
     }
 
@@ -571,28 +639,35 @@ export default class NorviQuickAccess extends Extension {
                 this._releaseMeter();
                 return;
             }
+            meter.elapsed = Math.max(0, meter.elapsed);
             const values = line.split(' ').map(Number);
+            let changed = false;
             for (const [i, track] of meter.tracks.entries()) {
-                const peak = Math.min(values[i], 255) / 255;
-                if (peak !== track.peak) {
-                    track.peak = peak;
-                    track.slider.queue_repaint();
+                const target = Math.min(values[i], 255) / 255;
+                if (target !== track.target) {
+                    track.target = target;
+                    changed = true;
                 }
             }
+            if (changed && !meter.clock.is_playing())
+                meter.clock.start();
             this._readPeaks(meter);
         });
     }
 
-    _releaseMeter() {
+    _releaseMeter(repaint = true) {
         const meter = this._meter;
         if (!meter)
             return;
         this._meter = null;
+        meter.clock.stop();
+        if (meter.frameId)
+            meter.clock.disconnect(meter.frameId);
         meter.cancel.cancel();
         meter.process.force_exit();
-        for (const {slider, id, peak} of meter.tracks) {
+        for (const {slider, id, drawn} of meter.tracks) {
             slider.disconnect(id);
-            if (peak)
+            if (repaint && drawn)
                 slider.queue_repaint();
         }
     }

@@ -182,7 +182,8 @@ microphone, camera or screen share is in use. It replaces Power Only Quick
 Settings, so turn that off.
 
 With animations enabled, a lighter purple fill inside each volume track
-shows playback or microphone activity while the sheet is open. The handle
+shows playback or microphone activity while the sheet is open. The fill
+rises quickly and eases back as the sound fades. The handle
 still shows the volume setting. The amber microphone label stays visible
 while an app is using the microphone, including during silence.
 
