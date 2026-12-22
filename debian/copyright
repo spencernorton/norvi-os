@@ -84,7 +84,7 @@ License: upstream-various
  The complete upstream source and Debian copyright file are included in the
  accompanying archives. The binary component installs those copyright terms
  in /usr/share/doc/norvi-window-glass/mutter-copyright.gz and
- gnome-shell-copyright.gz.
+ gnome-shell-copyright.
 
 License: GPL-3.0
  On Debian systems, the complete GNU General Public License version 3 is

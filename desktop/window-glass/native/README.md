@@ -18,7 +18,7 @@ desktop/window-glass/native/build "$DESTDIR"
 
 The build checks the hashes in `sources.sha256`, unpacks Ubuntu's sources, applies the patches beside this file, and runs Ubuntu's binary build of Mutter offline. From GNOME Shell it builds only the style library, with Ubuntu's own configuration. Only the four private libraries, startup selector, generator, loader and license information enter the package staging directory. The top-level build should run `python3 -I desktop/window-glass/native/install-overlay.py "$DESTDIR"` after Debian's final stripping step. This records hashes of the exact installed payload.
 
-The verified source supplement contains the original tarball, Debian packaging tarball and source descriptor of both Ubuntu packages, and the original Blur my Shell v76 commit archive. The release's project-source archive contains these patches, loader, build scripts and the readable input lock. Taken together they supply the complete corresponding source for the package. Keep both archives available alongside the binaries. Ubuntu's licensing notices are installed under `/usr/share/doc/norvi-window-glass/` as `mutter-copyright.gz` and `gnome-shell-copyright.gz`.
+The verified source supplement contains the original tarball, Debian packaging tarball and source descriptor of both Ubuntu packages, and the original Blur my Shell v76 commit archive. The release's project-source archive contains these patches, loader, build scripts and the readable input lock. Taken together they supply the complete corresponding source for the package. Keep both archives available alongside the binaries. Ubuntu's licensing notices are installed under `/usr/share/doc/norvi-window-glass/` as `mutter-copyright.gz` and `gnome-shell-copyright`.
 
 ## Activation
 

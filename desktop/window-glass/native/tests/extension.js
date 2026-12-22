@@ -22,8 +22,8 @@ function styles() {
         #n { -weight: 5; -id: 3; }
         .a { -weight: 3; -order: 1; }
         StLabel.a { -weight: 4; }
-        .b { -order: 2; }
         .a, .b, .none { -order: 3; -list: 4; }
+        .b { -order: 2; }
         .outer .a { -inside: 5; }
         .outer > .a { -child: 6; }
         .other .a { -inside: 9; }

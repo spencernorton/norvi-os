@@ -70,8 +70,8 @@ with (state / 'shell.log').open('w') as log:
         none = [None] * 11
         assert result['styles'] == [
             [none, none],
-            [[1, 2, 3, 5, 3, 1, 4, 5, 6, None, None], [1, 2, None, 2, *[None] * 7]],
-            [[1, 2, 3, 5, 3, 1, 4, 5, 6, 7, 9], [1, 2, None, 2, *[None] * 7]],
+            [[1, 2, 3, 5, 2, 1, 4, 5, 6, None, None], [1, 2, None, 2, *[None] * 7]],
+            [[1, 2, 3, 5, 2, 1, 4, 5, 6, 7, 9], [1, 2, None, 2, *[None] * 7]],
             [[None] * 4 + [8] + [None] * 5 + [9], none],
             [none, none]], result['styles']
         assert result['exe'] == '/usr/bin/gnome-shell' and result['comm'] == 'gnome-shell'
