@@ -1,7 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Rebuild the exact Ubuntu source in a disposable Ubuntu amd64 builder with
-# the Mutter build dependencies installed. Only stage the three private objects.
+# Rebuild the exact Ubuntu sources in a disposable Ubuntu amd64 builder with the
+# GNOME Shell and Mutter build dependencies installed. Only stage the four
+# private objects.
 set -eu
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 stage=$(realpath -m -- "${1:?supply a package staging directory}")
@@ -9,6 +10,19 @@ stage=$(realpath -m -- "${1:?supply a package staging directory}")
 (cd "$here/upstream" && sha256sum --strict --check "$here/sources.sha256")
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
+export DEB_BUILD_PROFILES=nocheck
+export DEB_BUILD_OPTIONS="nocheck noautodbgsym parallel=${BUILD_JOBS:-4}"
+# These are separate Debian source packages. The outer dh override selects
+# NorviOS binary packages that do not exist in Ubuntu's sources.
+unset DH_INTERNAL_OPTIONS DH_INTERNAL_OVERRIDE DH_OPTIONS
+cd "$scratch"
+dpkg-source -x "$here/upstream/gnome-shell_50.1-0ubuntu1.5.dsc" gnome-shell
+cd gnome-shell
+[ "$(dpkg-parsechangelog -S Version)" = 50.1-0ubuntu1.5 ]
+patch -p1 < "$here/st-rule-index.patch"
+# Ubuntu's own configuration, but only the one library that the patch changes.
+debian/rules override_dh_auto_configure
+ninja -C obj-x86_64-linux-gnu src/st/libst-18.so
 cd "$scratch"
 dpkg-source -x "$here/upstream/mutter_50.1-0ubuntu2.6.dsc" mutter
 cd mutter
@@ -16,10 +30,5 @@ cd mutter
 install -m644 "$here/surface-damage.patch" debian/patches/norvi-window-damage.patch
 install -m644 "$here/nvidia-texture-copies.patch" debian/patches/norvi-nvidia-texture-copies.patch
 printf '\n%s\n' norvi-window-damage.patch norvi-nvidia-texture-copies.patch >> debian/patches/series
-export DEB_BUILD_PROFILES=nocheck
-export DEB_BUILD_OPTIONS="nocheck noautodbgsym parallel=${BUILD_JOBS:-4}"
-# This is a separate Debian source package. The outer dh override selects
-# NorviOS binary packages that do not exist in Ubuntu's Mutter source.
-unset DH_INTERNAL_OPTIONS DH_INTERNAL_OVERRIDE DH_OPTIONS
 dpkg-buildpackage --build=any --no-sign --no-pre-clean -d
-python3 -I "$here/install-overlay.py" "$stage" ../libmutter-18-0_50.1-0ubuntu2.6_amd64.deb
+python3 -I "$here/install-overlay.py" "$stage" ../libmutter-18-0_50.1-0ubuntu2.6_amd64.deb ../gnome-shell

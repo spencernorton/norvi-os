@@ -62,9 +62,18 @@ with (state / 'shell.log').open('w') as log:
                       maps=sorted({line.split()[-1] for line in lines
                                    if 'norvi-window-glass' in line or 'libmutter-18.so' in line
                                    or 'libmutter-clutter-18.so' in line
-                                   or 'libmutter-cogl-18.so' in line}))
+                                   or 'libmutter-cogl-18.so' in line or 'libst-18.so' in line}))
         print(json.dumps(result, sort_keys=True))
         assert result['bounds'] == result['effects'] == expected
+        # any, type, id, weight, order, import, list, inside, child, state, both
+        # Of two rules with the same weight, the one in the sheet that was loaded first wins.
+        none = [None] * 11
+        assert result['styles'] == [
+            [none, none],
+            [[1, 2, 3, 5, 3, 1, 4, 5, 6, None, None], [1, 2, None, 2, *[None] * 7]],
+            [[1, 2, 3, 5, 3, 1, 4, 5, 6, 7, 9], [1, 2, None, 2, *[None] * 7]],
+            [[None] * 4 + [8] + [None] * 5 + [9], none],
+            [none, none]], result['styles']
         assert result['exe'] == '/usr/bin/gnome-shell' and result['comm'] == 'gnome-shell'
         assert all(result[key] is None and result['child'][key] is None for key in ('preload', 'audit', 'marker'))
         if sys.argv[2] == 'user-tunables':
@@ -75,8 +84,8 @@ with (state / 'shell.log').open('w') as log:
         assert all('norvi-window-glass' not in path for path in result['child']['maps'])
         assert len(result['child']['maps']) == 3, result
         private = [path for path in result['maps'] if 'norvi-window-glass' in path]
-        assert len(private) == (4 if expected else 0), result
-        assert len(result['maps']) == (4 if expected else 3), result
+        assert len(private) == (5 if expected else 0), result
+        assert len(result['maps']) == (5 if expected else 4), result
         assert b'norvi-window-glass' not in (own / 'environ').read_bytes()
         assert b'NORVI_WINDOW_GLASS_LAUNCH_PID' not in (own / 'environ').read_bytes()
     finally:

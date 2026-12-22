@@ -17,18 +17,20 @@ LIBRARIES = {
     f'usr/lib/{ARCH}/mutter-18/libmutter-cogl-18.so.0': b'glCopyImageSubData\0',
     f'usr/lib/{ARCH}/libmutter-18.so.0': b'damaged-with-bounds\0',
 }
+STYLE = Path('obj-x86_64-linux-gnu/src/st/libst-18.so')
+PAYLOAD = ('loader-audit.so', *(Path(item).name for item in LIBRARIES), STYLE.name)
 
 
 def seal(stage):
     lines = []
-    for name in ('loader-audit.so', *(Path(item).name for item in LIBRARIES)):
+    for name in PAYLOAD:
         relative = PRIVATE / name
         with (stage / relative).open('rb') as stream:
             lines.append(f'{hashlib.file_digest(stream, "sha256").hexdigest()}  /{relative}\n')
     (stage / DATA / 'payload.sha256').write_text(''.join(lines))
 
 
-def install(binary, stage):
+def install(binary, shell, stage):
     control = subprocess.check_output(['dpkg-deb', '-f', binary, 'Package', 'Architecture'], text=True)
     if control.splitlines() != ['Package: libmutter-18-0', 'Architecture: amd64']:
         raise SystemExit('Expected an amd64 libmutter-18-0 build.')
@@ -42,6 +44,10 @@ def install(binary, stage):
             if signal not in source.read_bytes():
                 raise SystemExit(f'Patched marker missing from {source.name}')
             shutil.copyfile(source, libdir / source.name)
+        # The symbol table is still there. Debian strips the staged copy later.
+        if b'rule_index_free\0' not in (shell / STYLE).read_bytes():
+            raise SystemExit(f'Patched marker missing from {STYLE.name}')
+        shutil.copyfile(shell / STYLE, libdir / STYLE.name)
         subprocess.run(['cc', '-O2', '-fPIC', '-shared', '-Wall', '-Wextra', '-Werror',
                         '-Wl,-z,relro,-z,now,--build-id=sha1', str(HERE / 'loader-audit.c'),
                         '-o', str(libdir / 'loader-audit.so')], check=True)
@@ -51,11 +57,12 @@ def install(binary, stage):
             DATA / 'ubuntu.sha256': HERE / 'ubuntu.sha256',
             'usr/share/doc/norvi-window-glass/mutter-copyright':
                 extracted / 'usr/share/doc/libmutter-18-0/copyright',
+            'usr/share/doc/norvi-window-glass/gnome-shell-copyright': shell / 'debian/copyright',
         }.items():
             destination = stage / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, destination)
-        for name in ['loader-audit.so', *(Path(item).name for item in LIBRARIES)]:
+        for name in PAYLOAD:
             (libdir / name).chmod(0o644)
         seal(stage)
 
@@ -64,9 +71,10 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('stage', type=Path)
     parser.add_argument('binary', nargs='?', type=Path,
-                        help='Patched Ubuntu build. Omit to seal the final payload after Debian stripping.')
+                        help='Patched Mutter build. Omit to seal the final payload after Debian stripping.')
+    parser.add_argument('shell', nargs='?', type=Path, help='Built GNOME Shell source tree.')
     args = parser.parse_args()
     if args.binary:
-        install(args.binary.resolve(), args.stage)
+        install(args.binary.resolve(), args.shell.resolve(), args.stage)
     else:
         seal(args.stage)
