@@ -41,7 +41,8 @@ with (state / 'shell.log').open('w') as log:
                                 if line.startswith('ExecStopPost=-:')))
         crashed = state / 'norvi-window-glass/crashed-boot'
         for outcome, status, recorded in (('success', '0', False), ('timeout', 'KILL', False),
-                                          ('success', '1', True), ('core-dump', 'ABRT', True)):
+                                          ('success', '1', True), ('exit-code', '127', True),
+                                          ('core-dump', 'ABRT', True)):
             crashed.unlink(missing_ok=True)
             subprocess.run(stop, check=True, env={**os.environ, 'SERVICE_RESULT': outcome, 'EXIT_STATUS': status})
             assert crashed.exists() == recorded, (outcome, status)

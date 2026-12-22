@@ -221,15 +221,16 @@ index 0d03551..bc75ee3 100644
      cogl_texture_gl_set_max_level (tex, level);
  
 diff --git a/cogl/cogl/driver/gl/gl3/cogl-driver-gl3.c b/cogl/cogl/driver/gl/gl3/cogl-driver-gl3.c
-index be3061e..b9e184e 100644
+index be3061e..f74d0ce 100644
 --- a/cogl/cogl/driver/gl/gl3/cogl-driver-gl3.c
 +++ b/cogl/cogl/driver/gl/gl3/cogl-driver-gl3.c
-@@ -537,6 +537,26 @@ check_glsl_version (CoglDriverGL  *driver,
+@@ -537,6 +537,25 @@ check_glsl_version (CoglDriverGL  *driver,
    return TRUE;
  }
  
 +/* After the computer slept, NVIDIA restores textures from its copies in RAM,
-+ * unless its kernel module saves all of the video memory itself. */
++ * unless its kernel module saves all of the video memory itself. The setting 2
++ * depends on kernel notifiers, which the closed module does not have. */
 +static gboolean
 +video_memory_survives_sleep (void)
 +{
@@ -243,15 +244,13 @@ index be3061e..b9e184e 100644
 +  if (!g_file_get_contents ("/proc/driver/nvidia/params", &params, NULL, NULL))
 +    return FALSE;
 +
-+  return strstr (params, "PreserveVideoMemoryAllocations: 1\n") ||
-+         (strstr (params, "PreserveVideoMemoryAllocations: 2\n") &&
-+          strstr (params, "UseKernelSuspendNotifiers: 1\n"));
++  return strstr (params, "PreserveVideoMemoryAllocations: 1\n") != NULL;
 +}
 +
  static gboolean
  cogl_driver_gl3_update_features (CoglDriver   *driver,
                                   CoglRenderer *renderer,
-@@ -670,6 +690,12 @@ cogl_driver_gl3_update_features (CoglDriver   *driver,
+@@ -670,6 +689,12 @@ cogl_driver_gl3_update_features (CoglDriver   *driver,
        return FALSE;
      }
  
