@@ -8,6 +8,8 @@ All notable changes to NorviOS are documented here.
 
 - Size popup blur in the frame it moves. It trailed a resizing popup by one frame, which left a strip of clear background at its edge.
 
+- Keep the blur textures of a popup while it resizes. They were replaced several times on the way, and the desktop later stopped for up to a quarter of a second while the graphics driver freed them.
+
 - Fewer short freezes on NVIDIA graphics while other programs start, stop or use the GPU: for each frame it draws, the desktop no longer makes two driver calls that can wait for those programs. Fullscreen games and videos that are shown directly on the monitor work as before. This needs the native window-glass libraries to be active.
 
 - Shorter pauses when the desktop locks, unlocks, opens a menu or changes a style: GNOME Shell now looks up its style rules by class and id instead of trying every rule on every widget. This works when the native window-glass libraries are active.

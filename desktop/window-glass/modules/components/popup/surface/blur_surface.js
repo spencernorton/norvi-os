@@ -3,6 +3,7 @@ import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 
 import { DynamicPipeline } from '../../../render/dynamic_surface.js';
+import { notePopupResize } from '../../../render/shader/texture_region.js';
 import { has_any_style_class, has_style_class } from '../actors.js';
 import { PopupBlurSurfaceFade } from './fade.js';
 import { PopupBlurSurfacePlacement } from './placement.js';
@@ -49,6 +50,8 @@ export const PopupBlurSurface = class PopupBlurSurface {
         this.transition_update_id = 0;
         this.before_paint_id = 0;
         this.opacity = null;
+        this.largest = { width: 0, height: 0 };
+        this.painted = null;
         this.static_blur = settings.popup.STATIC_BLUR;
         this.static_actor = null;
         this.pipeline = null;
@@ -219,7 +222,7 @@ export const PopupBlurSurface = class PopupBlurSurface {
         }
         this.set_actor_position();
         const was_visible = this.actor.visible;
-        if (!this.placement.update_surface_geometry(geometry))
+        if (!this.update_geometry(geometry))
             return;
         if (!this.placement.prepare_visible_geometry())
             return;
@@ -227,6 +230,17 @@ export const PopupBlurSurface = class PopupBlurSurface {
         if (!visible || !geometry_changed || !was_visible)
             this.queue_repaint(!visible);
         this.queue_transition_update(transition_state);
+    }
+
+    update_geometry(geometry) {
+        if (!this.placement.update_surface_geometry(geometry))
+            return false;
+        const { width, height } = this.placement;
+        this.largest = {
+            width: Math.max(this.largest.width, width),
+            height: Math.max(this.largest.height, height),
+        };
+        return true;
     }
 
     update_live_surface() {
@@ -240,7 +254,7 @@ export const PopupBlurSurface = class PopupBlurSurface {
             this.hide_surface();
             return;
         }
-        if (!this.placement.update_surface_geometry(geometry))
+        if (!this.update_geometry(geometry))
             return;
         if (!this.placement.prepare_visible_geometry())
             return;
@@ -262,6 +276,8 @@ export const PopupBlurSurface = class PopupBlurSurface {
         this.update_surface_opacity(0);
         this.actor.hide();
         this.placement.hide();
+        this.largest = { width: 0, height: 0 };
+        this.painted = null;
     }
 
     update_opacity() {
@@ -328,6 +344,11 @@ export const PopupBlurSurface = class PopupBlurSurface {
         const { width, height } = this.placement;
         if (!this.blur_actor?.mapped || !(width > 0 && height > 0))
             return;
+        if (width !== this.painted?.width || height !== this.painted.height) {
+            const scale = this.blur_actor.get_resource_scale();
+            notePopupResize(Math.ceil(this.largest.width * scale), Math.ceil(this.largest.height * scale));
+            this.painted = { width, height };
+        }
         const box = new Clutter.ActorBox();
         box.init_rect(0, 0, width, height);
         this.blur_actor.allocate(box);
