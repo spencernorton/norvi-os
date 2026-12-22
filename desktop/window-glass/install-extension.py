@@ -15,6 +15,7 @@ SOURCE = HERE / 'sources/blur-my-shell-v76.tar.gz'
 SOURCE_HASH = 'bd6fbdfe80ee2368ebe9e377ad72adba66563a5ae78f95ca620c03a947a35835'
 MODULES = ('components/applications/index.js', 'components/applications/glass_damage.js',
            'components/applications/glass_policy.js', 'components/applications/native_glass.js',
+           'components/overview.js', 'components/popup/index.js',
            'components/popup/surface/blur_surface.js', 'components/popup/surface/signals.js',
            'components/popup/surface/transitions.js', 'preferences/legacy_blur_notice.js')
 

@@ -4,6 +4,8 @@ All notable changes to NorviOS are documented here.
 
 ## Unreleased
 
+- Lock and unlock with a shorter pause: Blur my Shell no longer restyles the whole desktop when another extension's stylesheet loads and its own light or dark style stays the same.
+
 - Cut GNOME Shell's memory use on NVIDIA graphics when the native window-glass libraries are active. NVIDIA's driver no longer keeps a second copy of large textures in RAM, and big temporary buffers go back to the system once freed. The libraries now match Ubuntu's Mutter 50.1-0ubuntu2.6. This reaches installed desktops with the next window-glass package; desktop releases still carry the 1.5.0 one.
 
 - Go back to Ubuntu's own libraries until the next restart if GNOME Shell crashes with the native window-glass ones, so a crash at sign-in cannot repeat at every attempt.
