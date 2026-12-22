@@ -1021,9 +1021,10 @@ test('levels follow the open menu, motion setting, routes and mute without chang
     const Extension = await loadExtension();
     const ext = new Extension();
     const jobs = [];
-    Gio.SubprocessFlags = {STDOUT_PIPE: 1};
+    Gio.SubprocessFlags = {STDOUT_PIPE: 1, INHERIT_FDS: 128};
     Gio.Subprocess = {
-        new(argv) {
+        new(argv, flags) {
+            assert.equal(flags & 128, 128, 'a helper start must not copy the Shell process');
             const job = {argv, get_stdout_pipe: () => job, force_exit() { this.exited = true; }};
             jobs.push(job);
             return job;
