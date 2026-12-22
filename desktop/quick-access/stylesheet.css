@@ -37,7 +37,8 @@
 }
 
 /* ---- sheet: the clock panel's column, radius, border and padding ---- */
-.popup-menu-boxpointer.norvi-qa-popup {
+.popup-menu-boxpointer.norvi-qa-popup,
+.popup-menu.panel-menu.norvi-qa-neighbour {
     -arrow-rise: 0px;
     -arrow-base: 0px;
     -arrow-border-radius: 0px;

@@ -4,6 +4,8 @@ All notable changes to NorviOS are documented here.
 
 ## Unreleased
 
+- Move between weather, Quick Access and the clock at the right end of the bar as one sheet. The open sheet stays up while the next one is laid out, then takes its size and contents, so the desktop no longer flashes through on the way. A pointer that only crosses a button no longer opens its menu. The neighbouring sheets open in the clock panel's column too, and the audio level helper starts once the sheet is still. With animations turned off the sheets swap at once.
+
 - Size popup blur in the frame it moves. It trailed a resizing popup by one frame, which left a strip of clear background at its edge.
 
 - Fewer short freezes on NVIDIA graphics while other programs start, stop or use the GPU: for each frame it draws, the desktop no longer makes two driver calls that can wait for those programs. Fullscreen games and videos that are shown directly on the monitor work as before. This needs the native window-glass libraries to be active.
