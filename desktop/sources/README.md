@@ -19,7 +19,7 @@ Each source script verifies the SHA-256 digests of the Ubuntu input files and pr
 
 In a desktop built with this Settings pair, open **Settings → AI Access** below Apps or run `gnome-control-center ai-access`. It works without an account, a hosted model, a background agent or a separate test environment.
 
-- **Helios** shows the provider, current status and start time for confirmed turns in the default local profile. Idle chats stay hidden. A partial view includes only current reports. An unavailable status means that Settings could not check. Helios 0.130.1 has tool declarations but lacks the activity observer.
+- **Helios** shows the provider, current status and start time for confirmed turns in the default local profile. Idle chats stay hidden. A partial view includes only current reports. An unavailable status means that Settings could not check. Helios 0.131.0 includes the activity observer. Helios 0.130.1 provides tool declarations only.
 - **Terminal Clients** counts open Codex CLI and Claude Code executables attached to a terminal for the current account. They can be idle. Background processes, wrappers and custom installations can be missed. Keep these counts separate from active Helios turns.
 - **Apps & Tools** lists supported declarations from installed packages. Search by name or effect. Select the refresh button after installing or updating an app. A changed or unrecognized declaration file is marked unavailable.
 - **Permissions** explains where to respond to requests and stop a task. Settings cannot grant, revoke or stop access. Other applications may already have separate screen, input or workspace permissions.

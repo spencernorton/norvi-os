@@ -34,6 +34,8 @@ All notable changes to NorviOS are documented here.
 
 - Sync dynamic popup blur surfaces before paint on allocation and size changes and skip descendant transition scans on full-geometry popups, so resizing popups keeps the blur locked to the menu frame by frame.
 
+- Prepare native Settings 0.20 for Ubuntu 26.04. Install the program and data together. AI Access can show live turns with Helios 0.131.0. Apps continue to handle permission requests.
+
 ## 1.6.6 — 2026-12-20
 
 - Keep movie posters, album covers and widescreen artwork in proportion in the clock panel. Playback controls now sit below the title and artist, with room for a second title line on taller screens.
