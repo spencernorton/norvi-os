@@ -1,0 +1,261 @@
+Description: Keep the KMS framebuffer of each swapchain buffer
+ Mutter registers a framebuffer for every frame and closes it when the next one
+ is shown, both on the main thread. In NVIDIA's driver these calls take a lock
+ that every GPU program on the computer shares, so the desktop stops when a
+ call has to wait for one of them. A surface hands out the same few buffer
+ objects in turn: register each one once and close its framebuffer when the
+ buffer goes away.
+Forwarded: no
+diff --git a/src/backends/native/meta-drm-buffer-gbm.c b/src/backends/native/meta-drm-buffer-gbm.c
+index b23d891..61b83b3 100644
+--- a/src/backends/native/meta-drm-buffer-gbm.c
++++ b/src/backends/native/meta-drm-buffer-gbm.c
+@@ -177,6 +177,18 @@ meta_drm_buffer_gbm_ensure_fb_id (MetaDrmBuffer  *buffer,
+   MetaDrmFbArgs fb_args = { 0, };
+   struct gbm_bo *bo = buffer_gbm->bo;
+ 
++  /* A surface hands out the same few buffer objects in turn. Keep the
++   * framebuffer of each one, instead of registering and closing one for every
++   * frame. Drivers may wait for work of other clients in both calls.
++   */
++  if (buffer_gbm->surface && meta_gbm_bo_get_fb_id (bo))
++    {
++      meta_drm_buffer_borrow_fb_id (buffer,
++                                    meta_gbm_bo_get_fb_id (bo),
++                                    gbm_bo_get_handle (bo).u32);
++      return TRUE;
++    }
++
+   if (gbm_bo_get_handle_for_plane (bo, 0).s32 == -1)
+     {
+       /* Failed to fetch handle to plane, falling back to old method */
+@@ -207,6 +219,14 @@ meta_drm_buffer_gbm_ensure_fb_id (MetaDrmBuffer  *buffer,
+                                         &fb_args, error))
+     return FALSE;
+ 
++  if (buffer_gbm->surface)
++    {
++      uint32_t fb_id = meta_drm_buffer_get_fb_id (buffer);
++
++      meta_gbm_bo_take_fb_id (bo, meta_drm_buffer_get_device_file (buffer), fb_id);
++      meta_drm_buffer_borrow_fb_id (buffer, fb_id, fb_args.handle);
++    }
++
+   return TRUE;
+ }
+ 
+diff --git a/src/backends/native/meta-drm-buffer-private.h b/src/backends/native/meta-drm-buffer-private.h
+index c2ff9fa..031e925 100644
+--- a/src/backends/native/meta-drm-buffer-private.h
++++ b/src/backends/native/meta-drm-buffer-private.h
+@@ -68,3 +68,10 @@ MetaDeviceFile * meta_drm_buffer_get_device_file (MetaDrmBuffer *buffer);
+ gboolean meta_drm_buffer_do_ensure_fb_id (MetaDrmBuffer        *buffer,
+                                           const MetaDrmFbArgs  *fb_args,
+                                           GError              **error);
++
++void meta_drm_buffer_borrow_fb_id (MetaDrmBuffer *buffer,
++                                   uint32_t       fb_id,
++                                   uint32_t       handle);
++
++void meta_drm_close_fb (MetaDeviceFile *device_file,
++                        uint32_t        fb_id);
+diff --git a/src/backends/native/meta-drm-buffer.c b/src/backends/native/meta-drm-buffer.c
+index 1c83984..c4d45aa 100644
+--- a/src/backends/native/meta-drm-buffer.c
++++ b/src/backends/native/meta-drm-buffer.c
+@@ -53,6 +53,7 @@ typedef struct _MetaDrmBufferPrivate
+ 
+   uint32_t fb_id;
+   uint32_t handle;
++  gboolean fb_id_is_borrowed;
+ } MetaDrmBufferPrivate;
+ 
+ G_DEFINE_ABSTRACT_TYPE_WITH_PRIVATE (MetaDrmBuffer, meta_drm_buffer,
+@@ -175,21 +176,34 @@ meta_drm_buffer_do_ensure_fb_id (MetaDrmBuffer        *buffer,
+   return TRUE;
+ }
+ 
+-static void
+-meta_drm_buffer_release_fb_id (MetaDrmBuffer *buffer)
++void
++meta_drm_close_fb (MetaDeviceFile *device_file,
++                   uint32_t        fb_id)
+ {
+-  MetaDrmBufferPrivate *priv = meta_drm_buffer_get_instance_private (buffer);
+   int fd;
+   int ret;
+ 
+-  fd = meta_device_file_get_fd (priv->device_file);
+-  ret = drmModeCloseFB (fd, priv->fb_id);
++  fd = meta_device_file_get_fd (device_file);
++  ret = drmModeCloseFB (fd, fb_id);
+   if (ret == -EINVAL)
+-    ret = drmModeRmFB (fd, priv->fb_id);
++    ret = drmModeRmFB (fd, fb_id);
+   if (ret != 0)
+     g_warning ("drmModeRmFB: %s", g_strerror (-ret));
++}
+ 
+-  priv->fb_id = 0;
++/* Use a framebuffer that belongs to the storage behind the buffer and is
++ * closed together with it.
++ */
++void
++meta_drm_buffer_borrow_fb_id (MetaDrmBuffer *buffer,
++                              uint32_t       fb_id,
++                              uint32_t       handle)
++{
++  MetaDrmBufferPrivate *priv = meta_drm_buffer_get_instance_private (buffer);
++
++  priv->fb_id = fb_id;
++  priv->handle = handle;
++  priv->fb_id_is_borrowed = TRUE;
+ }
+ 
+ int
+@@ -335,8 +349,8 @@ meta_drm_buffer_finalize (GObject *object)
+   MetaDrmBuffer *buffer = META_DRM_BUFFER (object);
+   MetaDrmBufferPrivate *priv = meta_drm_buffer_get_instance_private (buffer);
+ 
+-  if (priv->fb_id != INVALID_FB_ID)
+-    meta_drm_buffer_release_fb_id (buffer);
++  if (priv->fb_id != INVALID_FB_ID && !priv->fb_id_is_borrowed)
++    meta_drm_close_fb (priv->device_file, priv->fb_id);
+   meta_device_file_release (priv->device_file);
+ 
+   G_OBJECT_CLASS (meta_drm_buffer_parent_class)->finalize (object);
+diff --git a/src/backends/native/meta-egl-gbm.c b/src/backends/native/meta-egl-gbm.c
+index 34737e6..59dfd9d 100644
+--- a/src/backends/native/meta-egl-gbm.c
++++ b/src/backends/native/meta-egl-gbm.c
+@@ -29,12 +29,18 @@
+ 
+ #include "backends/native/meta-egl-gbm.h"
+ 
++#include "backends/native/meta-device-pool.h"
++#include "backends/native/meta-drm-buffer-private.h"
++
+ typedef struct _GbmBoUserData
+ {
+   EGLImageKHR egl_image;
+ 
+   MetaEgl *egl;
+   EGLDisplay egl_display;
++
++  MetaDeviceFile *device_file;
++  uint32_t fb_id;
+ } GbmBoUserData;
+ 
+ static EGLImageKHR
+@@ -104,13 +110,14 @@ create_gbm_bo_egl_image (MetaEgl        *egl,
+ }
+ 
+ static void
+-free_gbm_bo_egl_image (struct gbm_bo *bo,
++free_gbm_bo_user_data (struct gbm_bo *bo,
+                        void          *data)
+ {
+   GbmBoUserData *user_data = data;
+   g_autoptr (GError) error = NULL;
+ 
+-  if (!meta_egl_destroy_image (user_data->egl,
++  if (user_data->egl_image &&
++      !meta_egl_destroy_image (user_data->egl,
+                                user_data->egl_display,
+                                user_data->egl_image,
+                                &error))
+@@ -118,9 +125,51 @@ free_gbm_bo_egl_image (struct gbm_bo *bo,
+       g_warning ("Could not destroy EGLImage attached to GBM BO: %s", error->message);
+     }
+ 
++  if (user_data->fb_id)
++    {
++      meta_drm_close_fb (user_data->device_file, user_data->fb_id);
++      meta_device_file_release (user_data->device_file);
++    }
++
+   g_free (data);
+ }
+ 
++static GbmBoUserData *
++ensure_gbm_bo_user_data (struct gbm_bo *bo)
++{
++  GbmBoUserData *user_data = gbm_bo_get_user_data (bo);
++
++  if (!user_data)
++    {
++      user_data = g_new0 (GbmBoUserData, 1);
++      gbm_bo_set_user_data (bo, user_data, free_gbm_bo_user_data);
++    }
++
++  return user_data;
++}
++
++uint32_t
++meta_gbm_bo_get_fb_id (struct gbm_bo *bo)
++{
++  GbmBoUserData *user_data = gbm_bo_get_user_data (bo);
++
++  return user_data ? user_data->fb_id : 0;
++}
++
++/* The framebuffer is closed together with the buffer object. */
++void
++meta_gbm_bo_take_fb_id (struct gbm_bo  *bo,
++                        MetaDeviceFile *device_file,
++                        uint32_t        fb_id)
++{
++  GbmBoUserData *user_data = ensure_gbm_bo_user_data (bo);
++
++  g_return_if_fail (!user_data->fb_id);
++
++  user_data->device_file = meta_device_file_acquire (device_file);
++  user_data->fb_id = fb_id;
++}
++
+ EGLImageKHR
+ meta_egl_ensure_gbm_bo_egl_image (MetaEgl        *egl,
+                                   EGLDisplay      egl_display,
+@@ -131,7 +180,7 @@ meta_egl_ensure_gbm_bo_egl_image (MetaEgl        *egl,
+ 
+   bo_user_data = gbm_bo_get_user_data (bo);
+ 
+-  if (!bo_user_data)
++  if (!bo_user_data || !bo_user_data->egl_image)
+     {
+       EGLImageKHR egl_image = EGL_NO_IMAGE;
+ 
+@@ -143,12 +192,10 @@ meta_egl_ensure_gbm_bo_egl_image (MetaEgl        *egl,
+       if (!egl_image)
+         return EGL_NO_IMAGE;
+ 
+-      bo_user_data = g_new0 (GbmBoUserData, 1);
++      bo_user_data = ensure_gbm_bo_user_data (bo);
+       bo_user_data->egl = egl;
+       bo_user_data->egl_display = egl_display;
+       bo_user_data->egl_image = egl_image;
+-
+-      gbm_bo_set_user_data (bo, bo_user_data, free_gbm_bo_egl_image);
+     }
+ 
+   return bo_user_data->egl_image;
+diff --git a/src/backends/native/meta-egl-gbm.h b/src/backends/native/meta-egl-gbm.h
+index 6685db7..2973892 100644
+--- a/src/backends/native/meta-egl-gbm.h
++++ b/src/backends/native/meta-egl-gbm.h
+@@ -27,8 +27,15 @@
+ #include <glib-object.h>
+ 
+ #include "backends/meta-egl.h"
++#include "backends/native/meta-backend-native-types.h"
+ 
+ EGLImageKHR meta_egl_ensure_gbm_bo_egl_image (MetaEgl        *egl,
+                                               EGLDisplay      egl_display,
+                                               struct gbm_bo  *shared_bo,
+                                               GError        **error);
++
++uint32_t meta_gbm_bo_get_fb_id (struct gbm_bo *bo);
++
++void meta_gbm_bo_take_fb_id (struct gbm_bo  *bo,
++                             MetaDeviceFile *device_file,
++                             uint32_t        fb_id);

@@ -38,6 +38,12 @@ An eligible launch also fixes two glibc malloc thresholds at 1 MiB. By default g
 
 GNOME Shell styles its widgets with CSS. For each widget it tries every selector of every stylesheet, and one changed class styles everything below that widget again. Ubuntu's theme has about 3,600 selectors, and extensions add their own. `st-rule-index.patch` keeps the selectors that need a certain class or id in a table, so a widget only tries the ones that can match. The rules that apply, and their order, stay the same.
 
+## Frames
+
+Mutter registers a kernel framebuffer for every frame it draws and closes it again when the next frame is on screen. Both calls run on the Shell's main thread. In NVIDIA's driver they wait for a lock that all GPU programs on the computer share, so starting a game or closing a video could stop the desktop for a tenth of a second. A monitor's frames rotate through about three buffers. `swapchain-framebuffers.patch` registers each buffer once and closes its framebuffer when the buffer is freed. It acts on every graphics driver. Fullscreen windows that Mutter shows directly, without drawing them itself, still register their own buffers.
+
+The tests below run headless and never register a framebuffer. After changing or refreshing this patch, also check a session with a display: a running animation, a mode change, and the screen off and on again. A virtual machine with virtio-gpu is enough.
+
 ## Test a staged package
 
 On an amd64 Ubuntu host with matching GNOME Shell, bubblewrap, dbus-daemon and Mesa software rendering, extract the package to a temporary directory and supply the two original Ubuntu packages to the fixture.
