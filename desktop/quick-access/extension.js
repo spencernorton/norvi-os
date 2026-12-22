@@ -590,9 +590,11 @@ export default class NorviQuickAccess extends Extension {
         this._activityKey = key;
         try {
             const clock = Clutter.Timeline.new_for_actor(this._menu.box, 1000);
+            // Without INHERIT_FDS, GLib copies the whole Shell process to start
+            // a helper, which stops the desktop for about 40 ms.
             const process = Gio.Subprocess.new(
                 ['/usr/bin/python3', '-I', '-S', this.path + '/peaks.py', ...args],
-                Gio.SubprocessFlags.STDOUT_PIPE);
+                Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.INHERIT_FDS);
             const pipe = new Gio.DataInputStream({base_stream: process.get_stdout_pipe()});
             const meter = {process, pipe, cancel: new Gio.Cancellable(), tracks: [], clock, elapsed: 0};
             this._meter = meter;
