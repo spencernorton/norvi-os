@@ -8,6 +8,8 @@ All notable changes to NorviOS are documented here.
 
 - Go back to Ubuntu's own libraries until the next restart if GNOME Shell crashes with the native window-glass ones, so a crash at sign-in cannot repeat at every attempt.
 
+- Sign in about 30 ms faster: the window-glass start-up hook no longer starts Python when there is no personal copy of Blur my Shell to prepare.
+
 - Package the matching Settings program, data and sources together for testing. AI Access checks the installed Helios observer and its initialization files before reading live activity.
 
 - Add AI Access to the native Settings source package. It shows local session status, supported terminal clients and a searchable list of tools without changing app permissions.
