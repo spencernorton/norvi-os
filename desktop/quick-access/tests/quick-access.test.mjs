@@ -125,7 +125,7 @@ function createEnv() {
         PRIORITY_DEFAULT: 0,
         SOURCE_REMOVE: false,
         SOURCE_CONTINUE: true,
-        timeout_add(_p, ms, cb) { const id = srcSeq++; timeouts.set(id, cb); return id; },
+        timeout_add(_p, ms, cb) { const id = srcSeq++; cb.ms = ms; timeouts.set(id, cb); return id; },
         idle_add(_p, cb) { const id = srcSeq++; idles.set(id, cb); return id; },
         Source: {remove(id) { return timeouts.delete(id) || idles.delete(id); }},
         Variant: class Variant {
@@ -155,7 +155,16 @@ function createEnv() {
         }
     };
 
+    // Let every timer up to this long run out once.
+    const elapse = ms => {
+        for (const [id, cb] of [...timeouts.entries()]) {
+            if (cb.ms <= ms && cb() !== GLib.SOURCE_CONTINUE)
+                timeouts.delete(id);
+        }
+    };
+
     const Clutter = {
+        Constraint: class Constraint {},
         Timeline: class extends Emitter {
             static new_for_actor() { return new this(); }
             set_repeat_count(count) { this.repeat = count; }
@@ -608,6 +617,7 @@ function createEnv() {
         'gi://Clutter': {default: Clutter},
         'gi://Gio': {default: Gio},
         'gi://GLib': {default: GLib},
+        'gi://GObject': {default: {registerClass: (_meta, cls) => cls}},
         'gi://Meta': {default: Meta},
         'gi://Pango': {default: Pango},
         'gi://St': {default: St},
@@ -651,7 +661,7 @@ function createEnv() {
     };
 
     return {
-        counts, reset, flush, leaks, settings, control, qs, qsMenu, grid, rightBox, clockBox, motion, Gio,
+        counts, reset, flush, elapse, leaks, settings, control, qs, qsMenu, grid, rightBox, clockBox, motion, Gio,
         outSlider, inSlider, bluetooth, nightLight, dnd, bgApps, makeToggle, seedAudio,
         setTrack: v => { trackActors = v; },
         GLib, MixerSink, MixerSource, MixerSinkInput, MixerSourceOutput, MixerEventRole, UntypedStream, UIDevice,
@@ -1059,7 +1069,18 @@ test('levels follow the open menu, motion setting, routes and mute without chang
     ext.enable();
     env.flush();
     assert.equal(jobs.length, 0);
+    // The helper waits until the sheet has settled, so passing over the button
+    // or handing on to the next sheet never starts it.
     qsMenu.open();
+    control.emit('stream-changed', sink.get_id());
+    env.flush();
+    env.elapse(100);
+    assert.equal(jobs.length, 0);
+    qsMenu.close();
+    env.elapse(1000);
+    assert.equal(jobs.length, 0);
+    qsMenu.open();
+    env.elapse(300);
     assert.deepEqual(jobs[0].argv.slice(-2), ['test.monitor', '']);
     const {clock, tracks: [out, input]} = ext._meter;
     jobs[0].send('0 0');
@@ -1157,6 +1178,7 @@ test('levels follow the open menu, motion setting, routes and mute without chang
     assert.equal(menuClock.is_playing(), false);
     sink.state = 2;
     qsMenu.open();
+    env.elapse(300);
     assert.equal(jobs.length, 4);
     sink.state = 1;
     control.emit('stream-changed', sink.get_id());
@@ -1168,6 +1190,7 @@ test('levels follow the open menu, motion setting, routes and mute without chang
     assert.equal(jobs.length, 5);
     qsMenu.close();
     qsMenu.open();
+    env.elapse(300);
     ext.disable();
     assert.ok(jobs[5].exited);
     assert.equal(env.leaks(ext).sigs, 0);

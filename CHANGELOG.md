@@ -6,6 +6,12 @@ All notable changes to NorviOS are documented here.
 
 - No more pause of 20 to 50 ms every ten seconds: GNOME Shell now collects JavaScript garbage in short slices and draws in between. This works when the native window-glass libraries are active.
 
+- Move between weather, Quick Access and the clock at the right end of the bar as one sheet. The open sheet stays up while the next one is laid out, then takes its size and contents, so the desktop no longer flashes through on the way. A pointer that only crosses a button no longer opens its menu. The neighbouring sheets open in the clock panel's column too, and the audio level helper starts once the sheet is still. With animations turned off the sheets swap at once.
+
+- Size popup blur in the frame it moves. It trailed a resizing popup by one frame, which left a strip of clear background at its edge.
+
+- Keep the blur textures of a popup while it resizes. They were replaced several times on the way, and the desktop later stopped for up to a quarter of a second while the graphics driver freed them.
+
 - Fewer short freezes on NVIDIA graphics while other programs start, stop or use the GPU: for each frame it draws, the desktop no longer makes two driver calls that can wait for those programs. Fullscreen games and videos that are shown directly on the monitor work as before. This needs the native window-glass libraries to be active.
 
 - Shorter pauses when the desktop locks, unlocks, opens a menu or changes a style: GNOME Shell now looks up its style rules by class and id instead of trying every rule on every widget. This works when the native window-glass libraries are active.
@@ -29,6 +35,8 @@ All notable changes to NorviOS are documented here.
 - Let Settings discover optional Quick Access toggles and place them alongside the three built-in toggles in any order. Existing layouts keep their order until edited.
 
 - Sync dynamic popup blur surfaces before paint on allocation and size changes and skip descendant transition scans on full-geometry popups, so resizing popups keeps the blur locked to the menu frame by frame.
+
+- Prepare native Settings 0.20 for Ubuntu 26.04. Install the program and data together. AI Access can show live turns with Helios 0.131.0. Apps continue to handle permission requests.
 
 ## 1.6.6 — 2026-12-20
 
@@ -57,7 +65,7 @@ All notable changes to NorviOS are documented here.
 
 ## 1.6.2 — 2026-12-18
 
-- Rename sound devices and leave some out of Quick Access. A new Sound page in Quick Access preferences lists every output and input it has seen, with a name field and a "show" switch for each. A name replaces the device's own in the sound menus and under the volume slider, so a DAC labelled "ADI-2 DAC (52011529) Analog Stereo" can read "ADI-2" and Bluetooth headphones "Sony 1000XM6". A device switched off is never offered, though the device in use is always listed.
+- Rename sound devices and leave some out of Quick Access. A new Sound page in Quick Access preferences lists every output and input it has seen, with a name field and a "show" switch for each. A name replaces the device's own in the sound menus and under the volume slider, so a DAC labelled "ADI-2 DAC (12345678) Analog Stereo" can read "ADI-2" and Bluetooth headphones "Sony 1000XM6". A device switched off is never offered, though the device in use is always listed.
 
 - Keep glass on empty locations in Files. Its "Folder is Empty" page painted an opaque slab under the see-through header; it now shows the same material as a folder with files.
 

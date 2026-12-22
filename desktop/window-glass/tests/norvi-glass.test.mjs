@@ -454,7 +454,10 @@ test('popup blur surface disconnects before-paint sync on update, hide and destr
         },
     };
     const idleCallbacks = [];
+    const resizes = [];
+    let size = [300, 900];
     const {PopupBlurSurface} = await gjs('../popup/surface/blur_surface.js', {
+        'gi://Clutter': {default: {ActorBox: class { init_rect(...rect) { this.rect = rect; } }}},
         'gi://GLib': {default: {
             PRIORITY_DEFAULT_IDLE: 200,
             SOURCE_REMOVE: false,
@@ -463,12 +466,15 @@ test('popup blur surface disconnects before-paint sync on update, hide and destr
         }},
         'gi://Meta': {default: {LaterType: {BEFORE_REDRAW: 2}}},
         '../../../render/dynamic_surface.js': {DynamicPipeline: class {}},
+        '../../../render/shader/texture_region.js': {notePopupResize: (...known) => resizes.push(known)},
         '../actors.js': {has_any_style_class: () => false, has_style_class: () => false},
         './fade.js': {PopupBlurSurfaceFade: class { get_opacity() { return 255; } }},
         './placement.js': {PopupBlurSurfacePlacement: class {
             ready = true;
             offscreen = false;
-            get_surface_geometry() { return {x: 10, y: 20, width: 300, height: 200}; }
+            get width() { return size[0]; }
+            get height() { return size[1]; }
+            get_surface_geometry() { return {x: 10, y: 20, width: size[0], height: size[1]}; }
             has_surface_geometry_changed() { return true; }
             has_valid_geometry() { return true; }
             update_surface_geometry() { return true; }
@@ -485,8 +491,11 @@ test('popup blur surface disconnects before-paint sync on update, hide and destr
         './stack.js': {getSurfaceSibling: () => null, registerSurface: () => {}, unregisterSurface: () => {}},
     }, global);
 
+    const allocated = [];
     const actor = {
         visible: true, mapped: true, opacity: 255,
+        allocate(box) { allocated.push(box.rect); },
+        get_resource_scale() { return 1.5; },
         show() { this.visible = true; },
         hide() { this.visible = false; },
         get_parent() { return parent; },
@@ -505,6 +514,12 @@ test('popup blur surface disconnects before-paint sync on update, hide and destr
     surface.blur_actor = actor;
     surface.pipeline = {opacityFactor: 1, set_opacity_factor() {}, repaint_effect() {}, destroy() {}};
 
+    // The popup is laid out in full before it starts at a smaller size.
+    surface.update();
+    size = [300, 200];
+    idleCallbacks.length = 0;
+    surface.repaint_id = 0;
+
     // Queueing twice connects only one before-paint handler; painting updates once and skips idle repaint.
     surface.queue_geometry_sync();
     surface.queue_geometry_sync();
@@ -512,17 +527,71 @@ test('popup blur surface disconnects before-paint sync on update, hide and destr
     stage.emit('before-paint');
     assert.equal(stage.handlers.size, 0);
     assert.equal(idleCallbacks.length, 0);
+    // The blur takes the popup's new size in this same frame.
+    assert.deepEqual(allocated, [[0, 0, 300, 200]]);
+    // Its textures learn the full size in pixels.
+    assert.deepEqual(resizes, [[450, 1350]]);
+    // A popup that only moves is not resizing.
+    surface.queue_geometry_sync();
+    stage.emit('before-paint');
+    assert.equal(allocated.length, 2);
+    assert.equal(resizes.length, 1);
 
     // Hide and destroy clean up any armed before-paint handler.
     surface.queue_geometry_sync();
     assert.equal(stage.handlers.size, 1);
     surface.hide_surface();
     assert.equal(stage.handlers.size, 0);
+    // The next popup in this place starts without a known size.
+    assert.deepEqual({...surface.largest}, {width: 0, height: 0});
     surface.placement.ready = true;
     surface.queue_geometry_sync();
     assert.equal(stage.handlers.size, 1);
     surface.destroy();
     assert.equal(stage.handlers.size, 0);
+});
+
+test('a resizing popup keeps its textures instead of replacing them on the way', async () => {
+    let now = 1e9;
+    const view = {get_framebuffer: () => ({get_width: () => 3840, get_height: () => 2160})};
+    const {getTextureCapacity, largestViewSize, notePopupResize, textureFits} = await gjs(
+        '../../render/shader/texture_region.js',
+        {'gi://GLib': {default: {get_monotonic_time: () => now}}},
+        {stage: {peek_stage_views: () => [view]}});
+    // Returns how many times the texture was replaced.
+    const paint = (texture, heights) => heights.filter(height => {
+        if (textureFits(height, texture.height))
+            return false;
+        texture.height = getTextureCapacity(height, texture.height, largestViewSize().height);
+        return true;
+    }).length;
+    const grow = [237, 453, 652, 856, 1170, 1463, 1837, 2112];
+
+    // Without a popup that resizes: some headroom, at most a view, and nothing much too large.
+    const texture = {height: 237};
+    assert.equal(paint(texture, grow), 5);
+    assert.equal(texture.height, 2160);
+    assert.equal(paint(texture, [1081]), 0);
+    assert.equal(paint(texture, [1080]), 1);
+    assert.equal(texture.height, 1080);
+
+    // Growing to a size the popup had before takes one step, in each dimension.
+    texture.height = 237;
+    notePopupResize(392, 2112);
+    assert.equal(paint(texture, grow), 1);
+    assert.equal(texture.height, 2112);
+    assert.equal(getTextureCapacity(300, 200, largestViewSize().width), 392);
+    // Shrinking takes none until the popup has settled.
+    assert.equal(paint(texture, grow.toReversed()), 0);
+    assert.equal(getTextureCapacity(200, 2112, largestViewSize().height), 2112);
+    now += 250_000;
+    assert.equal(paint(texture, [237]), 1);
+    assert.equal(texture.height, 237);
+
+    // A popup that outgrows what is known of it still gets headroom, and never less than it needs.
+    notePopupResize(392, 300);
+    assert.equal(getTextureCapacity(400, 237, largestViewSize().height), 500);
+    assert.equal(getTextureCapacity(2400, 237, largestViewSize().height), 2400);
 });
 
 test('an unchanged popup or overview style does not restyle the Shell', async () => {
