@@ -31,6 +31,22 @@ with (state / 'shell.log').open('w') as log:
                      if line.startswith('ExecStart=:'))
         cmd = shlex.split(start)
         assert cmd[0] == '/bin/sh' and cmd[-1] == '--mode=ubuntu', cmd
+        # glibc ignores a tunable it does not know without saying so.
+        tunables = next(word for word in start.replace(';', ' ').split() if word.startswith('GLIBC_TUNABLES='))
+        listed = subprocess.check_output(['/lib64/ld-linux-x86-64.so.2', '--list-tunables'], text=True,
+                                         env=dict([tunables.split('=', 1)]))
+        for name in ('mmap_threshold', 'trim_threshold'):
+            assert f'glibc.malloc.{name}: 0x100000 ' in listed, listed
+        stop = shlex.split(next(line.removeprefix('ExecStopPost=-:') for line in generated.read_text().splitlines()
+                                if line.startswith('ExecStopPost=-:')))
+        crashed = state / 'norvi-window-glass/crashed-boot'
+        for outcome, status, recorded in (('success', '0', False), ('timeout', 'KILL', False),
+                                          ('success', '1', True), ('exit-code', '127', True),
+                                          ('core-dump', 'ABRT', True)):
+            crashed.unlink(missing_ok=True)
+            subprocess.run(stop, check=True, env={**os.environ, 'SERVICE_RESULT': outcome, 'EXIT_STATUS': status})
+            assert crashed.exists() == recorded, (outcome, status)
+        if sys.argv[2] != 'earlier-crash': crashed.unlink()
     shell = subprocess.Popen([*cmd, '--headless', '--no-x11', '--wayland-display=test-wayland',
                              '--virtual-monitor', '1024x768@60'], stdout=log, stderr=log)
     try:
@@ -45,16 +61,22 @@ with (state / 'shell.log').open('w') as log:
         result.update(exe=os.readlink(own / 'exe'), comm=(own / 'comm').read_text().strip(),
                       maps=sorted({line.split()[-1] for line in lines
                                    if 'norvi-window-glass' in line or 'libmutter-18.so' in line
-                                   or 'libmutter-clutter-18.so' in line}))
+                                   or 'libmutter-clutter-18.so' in line
+                                   or 'libmutter-cogl-18.so' in line}))
         print(json.dumps(result, sort_keys=True))
         assert result['bounds'] == result['effects'] == expected
         assert result['exe'] == '/usr/bin/gnome-shell' and result['comm'] == 'gnome-shell'
         assert all(result[key] is None and result['child'][key] is None for key in ('preload', 'audit', 'marker'))
+        if sys.argv[2] == 'user-tunables':
+            assert result['tunables'] == result['child']['tunables'] == 'glibc.malloc.trim_threshold=131072', result
+        else:
+            assert result['tunables'] is None and result['child']['tunables'] is None, result
+            assert b'GLIBC_TUNABLES' not in (own / 'environ').read_bytes()
         assert all('norvi-window-glass' not in path for path in result['child']['maps'])
-        assert len(result['child']['maps']) == 2, result
+        assert len(result['child']['maps']) == 3, result
         private = [path for path in result['maps'] if 'norvi-window-glass' in path]
-        assert len(private) == (3 if expected else 0), result
-        assert len(result['maps']) == (3 if expected else 2), result
+        assert len(private) == (4 if expected else 0), result
+        assert len(result['maps']) == (4 if expected else 3), result
         assert b'norvi-window-glass' not in (own / 'environ').read_bytes()
         assert b'NORVI_WINDOW_GLASS_LAUNCH_PID' not in (own / 'environ').read_bytes()
     finally:

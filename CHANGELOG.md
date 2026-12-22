@@ -4,6 +4,10 @@ All notable changes to NorviOS are documented here.
 
 ## Unreleased
 
+- Cut GNOME Shell's memory use on NVIDIA graphics when the native window-glass libraries are active. NVIDIA's driver no longer keeps a second copy of large textures in RAM, and big temporary buffers go back to the system once freed. The libraries now match Ubuntu's Mutter 50.1-0ubuntu2.6. This reaches installed desktops with the next window-glass package; desktop releases still carry the 1.5.0 one.
+
+- Go back to Ubuntu's own libraries until the next restart if GNOME Shell crashes with the native window-glass ones, so a crash at sign-in cannot repeat at every attempt.
+
 - Sign in about 30 ms faster: the window-glass start-up hook no longer starts Python when there is no personal copy of Blur my Shell to prepare.
 
 - Package the matching Settings program, data and sources together for testing. AI Access checks the installed Helios observer and its initialization files before reading live activity.

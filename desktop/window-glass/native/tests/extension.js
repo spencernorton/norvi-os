@@ -19,6 +19,7 @@ export default class LoaderProbe extends Extension {
             effects: !!GObject.signal_lookup('norvi-effects-changed', Clutter.Actor.$gtype),
             preload: GLib.getenv('LD_PRELOAD'), audit: GLib.getenv('LD_AUDIT'),
             marker: GLib.getenv('NORVI_WINDOW_GLASS_LAUNCH_PID'),
+            tunables: GLib.getenv('GLIBC_TUNABLES'),
             child: JSON.parse(output),
         };
         GLib.file_set_contents(GLib.build_filenamev([GLib.get_user_state_dir(), 'result.json']),

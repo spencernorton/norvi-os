@@ -2,18 +2,18 @@
   "version": 1,
   "files": [
     {
-      "path": "desktop/window-glass/native/upstream/mutter_50.1-0ubuntu2.5.debian.tar.xz",
-      "url": "https://launchpadlibrarian.net/879583031/mutter_50.1-0ubuntu2.5.debian.tar.xz",
-      "sha256": "50d2d9f011972576ddc4467528c49601918e5a477aa6b3e8268b9d2bf86e7d06"
+      "path": "desktop/window-glass/native/upstream/mutter_50.1-0ubuntu2.6.debian.tar.xz",
+      "url": "https://launchpadlibrarian.net/882526015/mutter_50.1-0ubuntu2.6.debian.tar.xz",
+      "sha256": "12e9a0e691777d84ed13d6c228afb293bf70eef3c658add12f2c4e18a5493d4b"
     },
     {
-      "path": "desktop/window-glass/native/upstream/mutter_50.1-0ubuntu2.5.dsc",
-      "url": "https://launchpadlibrarian.net/879583032/mutter_50.1-0ubuntu2.5.dsc",
-      "sha256": "34db0d1aa96e0ee6c3c5bd906b14fb9ed243e0ed3ff3c01f16c0952f5907dad7"
+      "path": "desktop/window-glass/native/upstream/mutter_50.1-0ubuntu2.6.dsc",
+      "url": "https://launchpadlibrarian.net/882526016/mutter_50.1-0ubuntu2.6.dsc",
+      "sha256": "f8fb3759c5f1739b5df6e90013f7873dc22639060868cb3a6517e78870cb574c"
     },
     {
       "path": "desktop/window-glass/native/upstream/mutter_50.1.orig.tar.xz",
-      "url": "https://launchpadlibrarian.net/879583029/mutter_50.1.orig.tar.xz",
+      "url": "https://launchpadlibrarian.net/882526014/mutter_50.1.orig.tar.xz",
       "sha256": "9344502ce473f788795f26b45f8b8ff53c0a36b867470d705a11a3ee0911021e"
     },
     {

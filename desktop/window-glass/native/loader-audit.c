@@ -15,10 +15,12 @@
 #define PRIVATE "/usr/lib/x86_64-linux-gnu/norvi-window-glass/"
 #define MUTTER "libmutter-18.so.0"
 #define CLUTTER "libmutter-clutter-18.so.0"
+#define COGL "libmutter-cogl-18.so.0"
 #define MUTTER_PATH "/lib/x86_64-linux-gnu/" MUTTER
 #define CLUTTER_PATH "/lib/x86_64-linux-gnu/mutter-18/" CLUTTER
+#define COGL_PATH "/lib/x86_64-linux-gnu/mutter-18/" COGL
 
-static char mutter_fd[40], clutter_fd[40];
+static char mutter_fd[40], clutter_fd[40], cogl_fd[40];
 /* All assignments passed by the selector are ordinary glibc-owned initial
  * environment strings. Also erase the original bytes exposed by procfs. */
 static void
@@ -38,7 +40,7 @@ la_version (unsigned int supported)
 {
     const char executable[] = "/usr/bin/gnome-shell";
     char path[sizeof executable];
-    int mutter, clutter;
+    int mutter, clutter, cogl;
 
     char expected_pid[32];
     const char *audit = getenv ("LD_AUDIT");
@@ -51,22 +53,28 @@ la_version (unsigned int supported)
     selected = pid && strcmp (pid, expected_pid) == 0;
     remove_assignment ("LD_AUDIT");
     remove_assignment ("NORVI_WINDOW_GLASS_LAUNCH_PID");
+    /* glibc has already applied these to the Shell. Its children start without them. */
+    if (selected)
+        remove_assignment ("GLIBC_TUNABLES");
     if (!selected || supported < LAV_CURRENT ||
         readlink ("/proc/self/exe", path, sizeof path) != sizeof executable - 1 ||
         memcmp (path, executable, sizeof executable - 1) != 0)
         return 0;
 
-    /* Pin both files together across package removal/rename. Future children
+    /* Pin the files together across package removal/rename. Future children
      * drop the descriptors at exec; later GI opens reuse the same paths. */
     mutter = open (PRIVATE MUTTER, O_RDONLY | O_CLOEXEC);
     clutter = open (PRIVATE CLUTTER, O_RDONLY | O_CLOEXEC);
-    if (mutter == -1 || clutter == -1) {
+    cogl = open (PRIVATE COGL, O_RDONLY | O_CLOEXEC);
+    if (mutter == -1 || clutter == -1 || cogl == -1) {
         if (mutter != -1) close (mutter);
         if (clutter != -1) close (clutter);
+        if (cogl != -1) close (cogl);
         return 0;
     }
     snprintf (mutter_fd, sizeof mutter_fd, "/proc/self/fd/%d", mutter);
     snprintf (clutter_fd, sizeof clutter_fd, "/proc/self/fd/%d", clutter);
+    snprintf (cogl_fd, sizeof cogl_fd, "/proc/self/fd/%d", cogl);
     return LAV_CURRENT;
 }
 
@@ -83,6 +91,10 @@ la_objsearch (const char *name, uintptr_t *cookie, unsigned int flag)
             strcmp (name, "/usr" CLUTTER_PATH) == 0 || strcmp (name, CLUTTER_PATH ".0.0") == 0 ||
             strcmp (name, "/usr" CLUTTER_PATH ".0.0") == 0)
             return clutter_fd;
+        if (strcmp (name, COGL) == 0 || strcmp (name, COGL_PATH) == 0 ||
+            strcmp (name, "/usr" COGL_PATH) == 0 || strcmp (name, COGL_PATH ".0.0") == 0 ||
+            strcmp (name, "/usr" COGL_PATH ".0.0") == 0)
+            return cogl_fd;
     }
     return (char *) name;
 }
