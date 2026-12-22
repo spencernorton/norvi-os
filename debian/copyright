@@ -72,11 +72,13 @@ License: GPL-3.0
 Comment: Unmodified source, including the upstream license and notices.
 
 Files: desktop/window-glass/modules/components/applications/index.js
+ desktop/window-glass/modules/components/overview.js
+ desktop/window-glass/modules/components/popup/*
  desktop/window-glass/modules/preferences/legacy_blur_notice.js
 Copyright: Blur my Shell authors and contributors
  2026 Spencer Norton
 License: GPL-3.0
-Comment: These two files adapt the corresponding upstream v76 modules.
+Comment: These files adapt the corresponding upstream v76 modules.
 
 Files: desktop/window-glass/native/upstream/*
 Copyright: The GNOME Shell, Mutter, Clutter and Debian/Ubuntu contributors
