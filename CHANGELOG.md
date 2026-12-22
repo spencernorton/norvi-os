@@ -4,6 +4,8 @@ All notable changes to NorviOS are documented here.
 
 ## Unreleased
 
+- Cut GNOME Shell's memory use on NVIDIA graphics when the native window-glass libraries are active. NVIDIA's driver no longer keeps a second copy of large textures in RAM, and big temporary buffers go back to the system once freed. The libraries now match Ubuntu's Mutter 50.1-0ubuntu2.6. This reaches installed desktops with the next window-glass package; desktop releases still carry the 1.5.0 one.
+
 - Package the matching Settings program, data and sources together for testing. AI Access checks the installed Helios observer and its initialization files before reading live activity.
 
 - Add AI Access to the native Settings source package. It shows local session status, supported terminal clients and a searchable list of tools without changing app permissions.

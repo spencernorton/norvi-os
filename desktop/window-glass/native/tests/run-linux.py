@@ -44,7 +44,8 @@ with tempfile.TemporaryDirectory() as temp:
         '<standard_session_servicedirs/><policy context="default"><allow send_destination="*"/>'
         '<allow eavesdrop="true"/><allow own="*"/></policy></busconfig>')
     for name, expect in [('base', 'native'), ('ubuntu-update', 'stock'), ('user-disabled', 'stock'),
-                         ('unqualified-library', 'stock'), ('missing-payload', 'stock'),
+                         ('user-tunables', 'stock'), ('unqualified-library', 'stock'),
+                         ('missing-payload', 'stock'), ('missing-cogl', 'stock'),
                          ('missing-selector', 'stock'), ('unsupported-os', 'stock'),
                          ('empty-manifest', 'stock'), ('changed-vendor-unit', 'stock'),
                          ('new-vendor-instance', 'stock')]:
@@ -62,8 +63,8 @@ with tempfile.TemporaryDirectory() as temp:
             flag = home / '.config/norvi-window-glass/disable-native'
             flag.parent.mkdir(parents=True)
             flag.touch()
-        status.write_text(original.replace('Version: 50.1-0ubuntu2.5\n',
-                          'Version: 50.1-0ubuntu2.6\n') if name == 'ubuntu-update' else original)
+        status.write_text(original.replace('Version: 50.1-0ubuntu2.6\n',
+                          'Version: 50.1-0ubuntu2.7\n') if name == 'ubuntu-update' else original)
         additional_usr = root / 'usr'
         additional_usr.mkdir()
         if name == 'new-vendor-instance':
@@ -89,7 +90,8 @@ with tempfile.TemporaryDirectory() as temp:
             shutil.copyfile(stock / library, changed)
             with changed.open('ab') as stream: stream.write(b'qualification test')
             cmd += ['--ro-bind', str(changed), '/' + str(library)]
-        if name in ('missing-payload', 'empty-manifest', 'unsupported-os', 'changed-vendor-unit'):
+        if name in ('missing-payload', 'missing-cogl', 'empty-manifest', 'unsupported-os',
+                    'changed-vendor-unit'):
             changed = root / 'changed'
             if name == 'empty-manifest':
                 target, contents = '/usr/share/norvi-window-glass/native/payload.sha256', ''
@@ -98,6 +100,8 @@ with tempfile.TemporaryDirectory() as temp:
             elif name == 'changed-vendor-unit':
                 target = '/usr/lib/systemd/user/org.gnome.Shell@.service'
                 contents = Path(target).read_text() + '\n# Future vendor template\n'
+            elif name == 'missing-cogl':
+                target, contents = '/' + private + '/libmutter-cogl-18.so.0', ''
             else:
                 target, contents = '/' + private + '/loader-audit.so', ''
             changed.write_text(contents)
@@ -112,6 +116,8 @@ with tempfile.TemporaryDirectory() as temp:
                    XDG_STATE_HOME='/home/test/.local/state', XDG_SESSION_TYPE='wayland',
                    XDG_CURRENT_DESKTOP='ubuntu:GNOME', LIBGL_ALWAYS_SOFTWARE='1',
                    NO_AT_BRIDGE='1', GTK_A11Y='none')
+        if name == 'user-tunables':
+            env['GLIBC_TUNABLES'] = 'glibc.malloc.trim_threshold=131072'
         cmd += ['--clearenv']
         for key, value in env.items(): cmd += ['--setenv', key, value]
         cmd += ['--chdir', '/home/test', 'dbus-run-session', '--config-file=/opt/bus.conf',

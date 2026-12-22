@@ -1,6 +1,6 @@
 #!/usr/bin/python3 -I
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Stage the private library pair from a local, patched Ubuntu binary build."""
+"""Stage the private libraries from a local, patched Ubuntu binary build."""
 import argparse
 import hashlib
 from pathlib import Path
@@ -14,6 +14,7 @@ PRIVATE = Path('usr/lib') / ARCH / 'norvi-window-glass'
 DATA = Path('usr/share/norvi-window-glass/native')
 LIBRARIES = {
     f'usr/lib/{ARCH}/mutter-18/libmutter-clutter-18.so.0': b'norvi-effects-changed\0',
+    f'usr/lib/{ARCH}/mutter-18/libmutter-cogl-18.so.0': b'glCopyImageSubData\0',
     f'usr/lib/{ARCH}/libmutter-18.so.0': b'damaged-with-bounds\0',
 }
 
@@ -39,7 +40,7 @@ def install(binary, stage):
         for relative, signal in LIBRARIES.items():
             source = extracted / relative
             if signal not in source.read_bytes():
-                raise SystemExit(f'Patched signal missing from {source.name}')
+                raise SystemExit(f'Patched marker missing from {source.name}')
             shutil.copyfile(source, libdir / source.name)
         subprocess.run(['cc', '-O2', '-fPIC', '-shared', '-Wall', '-Wextra', '-Werror',
                         '-Wl,-z,relro,-z,now,--build-id=sha1', str(HERE / 'loader-audit.c'),

@@ -143,7 +143,8 @@ Description: Live window glass for the NorviOS desktop
  Provides Blur my Shell v76 with a cached renderer for application windows.
  Updates outside a window's glass can reuse its backdrop. Custom materials
  continue to use their selected effects. A matched Ubuntu Wayland session
- can use damage bounds from a private pair of compositor libraries. Ubuntu
+ can use private compositor libraries. They limit redraws to the damaged area
+ and keep NVIDIA's driver from holding a copy of large textures in RAM. Ubuntu
  retains ownership of its system compositor and can update it independently.
 
 Package: gnome-shell-extension-norvi-notifications

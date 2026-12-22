@@ -11,21 +11,27 @@ Install the top-level package build tools and the build dependencies in an amd64
 ```sh
 apt-get update
 apt-get -y --no-install-recommends --build-profiles=nocheck build-dep \
-    ./desktop/window-glass/native/upstream/mutter_50.1-0ubuntu2.5.dsc
+    ./desktop/window-glass/native/upstream/mutter_50.1-0ubuntu2.6.dsc
 desktop/window-glass/native/build "$DESTDIR"
 ```
 
-The build checks the hashes in `sources.sha256`, unpacks Ubuntu's source, applies `surface-damage.patch`, and runs Ubuntu's binary build offline. Only the private library pair, startup selector, generator, loader and license information enter the package staging directory. The top-level build should run `python3 -I desktop/window-glass/native/install-overlay.py "$DESTDIR"` after Debian's final stripping step. This records hashes of the exact installed payload.
+The build checks the hashes in `sources.sha256`, unpacks Ubuntu's source, applies the patches beside this file, and runs Ubuntu's binary build offline. Only the three private libraries, startup selector, generator, loader and license information enter the package staging directory. The top-level build should run `python3 -I desktop/window-glass/native/install-overlay.py "$DESTDIR"` after Debian's final stripping step. This records hashes of the exact installed payload.
 
 The verified source supplement contains Ubuntu's original tarball, Debian packaging tarball, source descriptor and the original Blur my Shell v76 commit archive. The release's project-source archive contains this patch, loader, build scripts and the readable input lock. Taken together they supply the complete corresponding source for the package. Keep both archives available alongside the binaries. Ubuntu's licensing notices are installed under `/usr/share/doc/norvi-window-glass/mutter-copyright.gz`.
 
 ## Activation
 
-The systemd user generator recognizes Ubuntu's verified GNOME Shell unit and emits a drop-in for `org.gnome.Shell@ubuntu.service`. At each start a compatibility check reads the OS identity, installed Mutter and GNOME Shell package versions, the hashes of the installed binary interfaces and the hashes of both private libraries and the loader. It also honors a user's existing loader settings or a `~/.config/norvi-window-glass/disable-native` file. The unit runs Ubuntu's ordinary `/usr/bin/gnome-shell` in every case. Removing the opt-out file restores automatic selection at the next eligible Shell start.
+The systemd user generator recognizes Ubuntu's verified GNOME Shell unit and emits a drop-in for `org.gnome.Shell@ubuntu.service`. At each start a compatibility check reads the OS identity, installed Mutter and GNOME Shell package versions, the hashes of the installed binary interfaces and the hashes of the three private libraries and the loader. It also honors a user's existing loader or `GLIBC_TUNABLES` settings or a `~/.config/norvi-window-glass/disable-native` file. The unit runs Ubuntu's ordinary `/usr/bin/gnome-shell` in every case. Removing the opt-out file restores automatic selection at the next eligible Shell start.
 
-An eligible launch uses glibc's object-search audit hook for the two known Mutter SONAMEs and their Ubuntu paths. GNOME's dynamic linker and GObject Introspection then reach the same library objects. The hook checks the Shell executable and a one-use PID marker, clears the two selector variables, and pins both files with close-on-exec descriptors. Child applications load system libraries. The hook subscribes only to library searches. No polling or per-frame callback runs in the loader. [Linux dynamic-linker auditing](https://man7.org/linux/man-pages/man7/rtld-audit.7.html)
+An eligible launch uses glibc's object-search audit hook for the three known Mutter SONAMEs and their Ubuntu paths. GNOME's dynamic linker and GObject Introspection then reach the same library objects. The hook checks the Shell executable and a one-use PID marker, clears the variables the unit set for it, and pins the files with close-on-exec descriptors. Child applications load system libraries. The hook subscribes only to library searches. No polling or per-frame callback runs in the loader. [Linux dynamic-linker auditing](https://man7.org/linux/man-pages/man7/rtld-audit.7.html)
 
 A newer Ubuntu package, an unrecognized OS, a changed system library, an incomplete payload or an unavailable compatibility helper gives the next Shell Ubuntu's stock libraries. A changed vendor unit keeps its vendor command. The GNOME Shell already running continues to use its mapped objects until it exits. A package install or removal can reload user unit declarations without restarting the desktop. [systemd generators](https://www.freedesktop.org/software/systemd/man/latest/systemd.generator.html)
+
+## Memory
+
+NVIDIA's OpenGL driver keeps an ordinary memory copy of every texture. The copy only occupies RAM once something touches it, and GNOME Shell's usual way of uploading an image and building its mipmaps does. `nvidia-texture-copies.patch` uploads through a pixel buffer and declares every mipmap level first, so the copies stay empty. It acts only when the OpenGL vendor is NVIDIA.
+
+An eligible launch also fixes two glibc malloc thresholds at 1 MiB. By default glibc raises them after it frees a large buffer. The next ones then come from the heap and leave gaps that are never returned to the system. The loader clears `GLIBC_TUNABLES` once glibc has read it, so applications started from the Shell keep the defaults.
 
 ## Test a staged package
 

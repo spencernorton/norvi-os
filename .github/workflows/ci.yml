@@ -38,7 +38,7 @@ jobs:
       - name: Desktop package build dependencies
         run: |
           apt-get install -y -qq --no-install-recommends gnome-shell gettext nodejs
-          apt-get -y -qq --no-install-recommends --build-profiles=nocheck build-dep ./desktop/window-glass/native/upstream/mutter_50.1-0ubuntu2.5.dsc
+          apt-get -y -qq --no-install-recommends --build-profiles=nocheck build-dep ./desktop/window-glass/native/upstream/mutter_50.1-0ubuntu2.6.dsc
       - name: Contrast
         run: |
           python3 desktop/check_contrast.py

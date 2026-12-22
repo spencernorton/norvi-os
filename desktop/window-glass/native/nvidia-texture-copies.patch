@@ -1,0 +1,243 @@
+Description: Keep NVIDIA from holding a copy of every texture in RAM
+ The driver keeps an ordinary memory copy of each texture. It only occupies RAM
+ once touched, which client-memory uploads and glGenerateMipmap on a texture
+ with a single declared level both do. Upload through a pixel buffer, and
+ declare every level before generating them. Other drivers are unaffected.
+Forwarded: no
+diff --git a/cogl/cogl/driver/gl/cogl-driver-gl-private.h b/cogl/cogl/driver/gl/cogl-driver-gl-private.h
+index 397951f..8131de7 100644
+--- a/cogl/cogl/driver/gl/cogl-driver-gl-private.h
++++ b/cogl/cogl/driver/gl/cogl-driver-gl-private.h
+@@ -36,6 +36,10 @@ typedef struct _CoglDriverGLPrivate
+   int glsl_minor;
+   gboolean glsl_es;
+ 
++  /* The driver backs every texture with a malloc()ed copy in RAM, which it
++     fills on uploads from client memory and on storage changes. */
++  gboolean shadows_textures;
++
+   GArray *texture_units;
+   int active_texture_unit;
+ 
+diff --git a/cogl/cogl/driver/gl/cogl-texture-driver-gl.c b/cogl/cogl/driver/gl/cogl-texture-driver-gl.c
+index 0d03551..7d361f4 100644
+--- a/cogl/cogl/driver/gl/cogl-texture-driver-gl.c
++++ b/cogl/cogl/driver/gl/cogl-texture-driver-gl.c
+@@ -33,6 +33,7 @@
+ #include "cogl/driver/gl/cogl-texture-driver-gl-private.h"
+ #include "cogl/driver/gl/cogl-texture-2d-gl-private.h"
+ #include "cogl/driver/gl/cogl-texture-gl-private.h"
++#include "cogl/cogl-bitmap-private.h"
+ #include "cogl/cogl-texture-2d-private.h"
+ 
+ #if defined (HAVE_EGL)
+@@ -175,6 +176,56 @@ allocate_with_size (CoglTexture2D     *tex_2d,
+   return TRUE;
+ }
+ 
++/* Below this size a texture's copy in RAM costs less than avoiding it. */
++#define MIN_SHADOW_SIZE (256 * 1024)
++
++static gboolean
++has_costly_shadow (CoglContext     *ctx,
++                   CoglPixelFormat  format,
++                   int              width,
++                   int              height)
++{
++  CoglDriverGL *driver_gl = COGL_DRIVER_GL (cogl_context_get_driver (ctx));
++  int64_t size = (int64_t) width * height *
++                 cogl_pixel_format_get_bytes_per_pixel (format, 0);
++
++  return cogl_driver_gl_get_private (driver_gl)->shadows_textures &&
++         size >= MIN_SHADOW_SIZE && size <= G_MAXINT;
++}
++
++/* Moves client memory into a pixel buffer, which the driver uploads without
++ * filling its copy of the texture. Takes ownership of @bmp and falls back to
++ * returning it. */
++static CoglBitmap *
++stage_upload (CoglContext *ctx,
++              CoglBitmap  *bmp,
++              int         *src_x,
++              int         *src_y,
++              int          width,
++              int          height)
++{
++  CoglBitmap *staged;
++
++  if (cogl_bitmap_get_buffer (bmp))
++    return bmp;
++
++  staged = cogl_bitmap_new_with_size (ctx, width, height,
++                                      cogl_bitmap_get_format (bmp));
++  cogl_buffer_set_update_hint (COGL_BUFFER (cogl_bitmap_get_buffer (staged)),
++                               COGL_BUFFER_UPDATE_HINT_STREAM);
++  if (!_cogl_bitmap_copy_subregion (bmp, staged,
++                                    *src_x, *src_y, 0, 0,
++                                    width, height, NULL))
++    {
++      g_object_unref (staged);
++      return bmp;
++    }
++
++  g_object_unref (bmp);
++  *src_x = *src_y = 0;
++  return staged;
++}
++
+ static gboolean
+ allocate_from_bitmap (CoglTexture2D     *tex_2d,
+                       CoglTextureLoader *loader,
+@@ -221,6 +272,14 @@ allocate_from_bitmap (CoglTexture2D     *tex_2d,
+   if (upload_bmp == NULL)
+     return FALSE;
+ 
++  if (has_costly_shadow (ctx, internal_format, width, height))
++    {
++      int src_x = 0, src_y = 0;
++
++      upload_bmp = stage_upload (ctx, upload_bmp,
++                                 &src_x, &src_y, width, height);
++    }
++
+   driver_klass->pixel_format_to_gl (driver_gl,
+                                     cogl_bitmap_get_format (upload_bmp),
+                                     NULL, /* internal format */
+@@ -456,6 +515,71 @@ cogl_texture_gl_set_max_level (CoglTexture *texture,
+     }
+ }
+ 
++/* glGenerateMipmap() on a texture that only has its first level changes the
++ * storage behind its back, for which the driver reads the whole texture into
++ * RAM. Declaring all levels up front avoids that, provided that the texture is
++ * not attached to the bound framebuffer. */
++static void
++declare_mipmap_levels (CoglTextureDriverGL *tex_driver_gl,
++                       CoglContext         *ctx,
++                       CoglTexture2D       *tex_2d,
++                       int                  n_levels)
++{
++  CoglTexture *tex = COGL_TEXTURE (tex_2d);
++  CoglDriver *driver = cogl_context_get_driver (ctx);
++  CoglDriverGL *driver_gl = COGL_DRIVER_GL (driver);
++  CoglTextureDriverGLClass *tex_driver_klass =
++    COGL_TEXTURE_DRIVER_GL_GET_CLASS (tex_driver_gl);
++  int width = cogl_texture_get_width (tex);
++  int height = cogl_texture_get_height (tex);
++  GLint draw_fbo, read_fbo;
++  GLenum gl_format, gl_type;
++  GLuint saved;
++  int level;
++
++  COGL_DRIVER_GL_GET_CLASS (driver_gl)->pixel_format_to_gl (driver_gl,
++                                                            tex_2d->internal_format,
++                                                            NULL,
++                                                            &gl_format,
++                                                            &gl_type);
++
++  GE (driver, glGetIntegerv (GL_DRAW_FRAMEBUFFER_BINDING, &draw_fbo));
++  GE (driver, glGetIntegerv (GL_READ_FRAMEBUFFER_BINDING, &read_fbo));
++  GE (driver, glBindFramebuffer (GL_FRAMEBUFFER, 0));
++
++  cogl_driver_gl_clear_gl_errors (driver_gl);
++
++  saved = tex_driver_klass->gen (tex_driver_gl, ctx, GL_TEXTURE_2D,
++                                 tex_2d->internal_format);
++  _cogl_bind_gl_texture_transient (ctx, GL_TEXTURE_2D, saved);
++  GE (driver, glTexImage2D (GL_TEXTURE_2D, 0, tex_2d->gl_internal_format,
++                            width, height, 0, gl_format, gl_type, NULL));
++  GE (driver, glCopyImageSubData (tex_2d->gl_texture, GL_TEXTURE_2D, 0, 0, 0, 0,
++                                  saved, GL_TEXTURE_2D, 0, 0, 0, 0,
++                                  width, height, 1));
++
++  if (cogl_driver_gl_get_gl_error (driver_gl) == GL_NO_ERROR)
++    {
++      _cogl_bind_gl_texture_transient (ctx, GL_TEXTURE_2D, tex_2d->gl_texture);
++      for (level = 0; level < n_levels; level++)
++        {
++          GE (driver, glTexImage2D (GL_TEXTURE_2D, level,
++                                    tex_2d->gl_internal_format,
++                                    MAX (width >> level, 1),
++                                    MAX (height >> level, 1),
++                                    0, gl_format, gl_type, NULL));
++        }
++      GE (driver, glCopyImageSubData (saved, GL_TEXTURE_2D, 0, 0, 0, 0,
++                                      tex_2d->gl_texture, GL_TEXTURE_2D, 0, 0, 0, 0,
++                                      width, height, 1));
++    }
++
++  _cogl_delete_gl_texture (ctx, driver, saved);
++
++  GE (driver, glBindFramebuffer (GL_DRAW_FRAMEBUFFER, draw_fbo));
++  GE (driver, glBindFramebuffer (GL_READ_FRAMEBUFFER, read_fbo));
++}
++
+ static void
+ cogl_texture_driver_gl_texture_2d_generate_mipmap (CoglTextureDriver *tex_driver,
+                                                    CoglTexture2D     *tex_2d)
+@@ -467,6 +591,15 @@ cogl_texture_driver_gl_texture_2d_generate_mipmap (CoglTextureDriver *tex_driver
+   GLuint gl_handle;
+   GLenum gl_target;
+ 
++  /* Textures that wrap someone else's storage have no internal format here. */
++  if (cogl_texture_get_max_level_set (texture) == 0 &&
++      tex_2d->gl_internal_format != 0 &&
++      has_costly_shadow (ctx, tex_2d->internal_format,
++                         cogl_texture_get_width (texture),
++                         cogl_texture_get_height (texture)))
++    declare_mipmap_levels (COGL_TEXTURE_DRIVER_GL (tex_driver),
++                           ctx, tex_2d, n_levels);
++
+   if (cogl_texture_get_max_level_set (texture) != n_levels - 1)
+     cogl_texture_gl_set_max_level (texture, n_levels - 1);
+ 
+@@ -525,6 +658,13 @@ cogl_texture_driver_gl_texture_2d_copy_from_bitmap (CoglTextureDriver *tex_drive
+                                     &gl_format,
+                                     &gl_type);
+ 
++  /* Even a small update from client memory fills the copy of the whole
++   * texture, so this looks at the texture's size, not at the update's. */
++  if (has_costly_shadow (ctx, upload_format,
++                         cogl_texture_get_width (tex),
++                         cogl_texture_get_height (tex)))
++    upload_bmp = stage_upload (ctx, upload_bmp, &src_x, &src_y, width, height);
++
+   if (cogl_texture_get_max_level_set (tex) < level)
+     cogl_texture_gl_set_max_level (tex, level);
+ 
+diff --git a/cogl/cogl/driver/gl/gl3/cogl-driver-gl3.c b/cogl/cogl/driver/gl/gl3/cogl-driver-gl3.c
+index be3061e..6997900 100644
+--- a/cogl/cogl/driver/gl/gl3/cogl-driver-gl3.c
++++ b/cogl/cogl/driver/gl/gl3/cogl-driver-gl3.c
+@@ -670,6 +670,11 @@ cogl_driver_gl3_update_features (CoglDriver   *driver,
+       return FALSE;
+     }
+ 
++  priv_gl->shadows_textures =
++    g_strcmp0 (cogl_driver_gl_get_gl_string (COGL_DRIVER_GL (driver), GL_VENDOR),
++               "NVIDIA Corporation") == 0 &&
++    GE_HAS (driver, glCopyImageSubData);
++
+   return TRUE;
+ }
+ 
+diff --git a/cogl/cogl/gl-prototypes/cogl-all-functions.h b/cogl/cogl/gl-prototypes/cogl-all-functions.h
+index 195ac60..91037b7 100644
+--- a/cogl/cogl/gl-prototypes/cogl-all-functions.h
++++ b/cogl/cogl/gl-prototypes/cogl-all-functions.h
+@@ -220,3 +220,15 @@ COGL_EXT_BEGIN (robustness, 255, 255,
+ COGL_EXT_FUNCTION (GLenum, glGetGraphicsResetStatus,
+                    (void))
+ COGL_EXT_END ()
++
++COGL_EXT_BEGIN (copy_image, 4, 3,
++                0, /* not in either GLES */
++                "ARB:\0",
++                "copy_image\0")
++COGL_EXT_FUNCTION (void, glCopyImageSubData,
++                   (GLuint srcName, GLenum srcTarget, GLint srcLevel,
++                    GLint srcX, GLint srcY, GLint srcZ,
++                    GLuint dstName, GLenum dstTarget, GLint dstLevel,
++                    GLint dstX, GLint dstY, GLint dstZ,
++                    GLsizei srcWidth, GLsizei srcHeight, GLsizei srcDepth))
++COGL_EXT_END ()
