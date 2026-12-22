@@ -12,9 +12,9 @@ VENDOR = Path('/usr/lib/systemd/user')
 TEMPLATE = VENDOR / 'org.gnome.Shell@.service'
 INSTANCE = VENDOR / 'org.gnome.Shell@ubuntu.service'
 GENERATOR = '/usr/lib/systemd/user-generators/norvi-window-glass'
-BASE_SHA256 = '7280ee7f48608ce46044cce4b59e2aa654006b0a99ea32d867598aefcf884b6a'
+BASE_SHA256 = '896f54a56af9905124eae7ea5d90ad36ef7a8808dd7196ec954db728108017d0'
 PACKAGES = {'gnome-shell': '50.1-0ubuntu1.5', 'gnome-shell-common': '50.1-0ubuntu1.5',
-            'libmutter-18-0:amd64': '50.1-0ubuntu2.6', 'gir1.2-mutter-18:amd64': '50.1-0ubuntu2.6'}
+            'libmutter-18-0:amd64': '50.1-0ubuntu2.5', 'gir1.2-mutter-18:amd64': '50.1-0ubuntu2.5'}
 
 
 def reference_build():

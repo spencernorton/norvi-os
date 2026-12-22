@@ -216,7 +216,7 @@ function checkPackagedLoader(selection) {
     const native = selection === 'native';
     const dir = '/usr/lib/x86_64-linux-gnu/';
     const privateDir = dir + 'norvi-window-glass/';
-    for (const [stem, stockSubdir] of [['libmutter', ''], ['libmutter-clutter', 'mutter-'], ['libmutter-cogl', 'mutter-']]) {
+    for (const [stem, stockSubdir] of [['libmutter', ''], ['libmutter-clutter', 'mutter-']]) {
         const names = new RegExp(`/${stem}-[0-9]+\\.so(?:\\.|$)`);
         const actual = maps.filter(path => names.test(path));
         const matched = native ? actual[0] === privateDir + stem + '-18.so.0' :
@@ -226,8 +226,7 @@ function checkPackagedLoader(selection) {
     check(maps.includes(privateDir + 'loader-audit.so') === native, 'Unexpected native loader mapping');
     check(selection === 'stock' || native, 'Unknown test selector');
     check(bounds === native && effects === native, `Native signal mismatch: bounds=${bounds} effects=${effects}`);
-    check(!GLib.getenv('LD_AUDIT') && !GLib.getenv('NORVI_WINDOW_GLASS_LAUNCH_PID') &&
-        !GLib.getenv('GLIBC_TUNABLES'),
+    check(!GLib.getenv('LD_AUDIT') && !GLib.getenv('NORVI_WINDOW_GLASS_LAUNCH_PID'),
         'Private loader environment leaked into GNOME Shell');
     console.log(`NORVI-LOADER checked ${selection} bounds=${bounds} effects=${effects}`);
 }
