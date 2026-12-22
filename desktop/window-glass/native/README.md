@@ -40,7 +40,9 @@ GNOME Shell styles its widgets with CSS. For each widget it tries every selector
 
 ## Frames
 
-Mutter registers a kernel framebuffer for every frame it draws and closes it again when the next frame is on screen. Both calls run on the Shell's main thread. In NVIDIA's driver they wait for a lock that all GPU programs on the computer share, so starting a game or closing a video could stop the desktop for a tenth of a second. A monitor's frames rotate through about three buffers. `swapchain-framebuffers.patch` registers each buffer once and closes its framebuffer when the buffer is freed.
+Mutter registers a kernel framebuffer for every frame it draws and closes it again when the next frame is on screen. Both calls run on the Shell's main thread. In NVIDIA's driver they wait for a lock that all GPU programs on the computer share, so starting a game or closing a video could stop the desktop for a tenth of a second. A monitor's frames rotate through about three buffers. `swapchain-framebuffers.patch` registers each buffer once and closes its framebuffer when the buffer is freed. It acts on every graphics driver. Fullscreen windows that Mutter shows directly, without drawing them itself, still register their own buffers.
+
+The tests below run headless and never register a framebuffer. After changing or refreshing this patch, also check a session with a display: a running animation, a mode change, and the screen off and on again. A virtual machine with virtio-gpu is enough.
 
 ## Test a staged package
 

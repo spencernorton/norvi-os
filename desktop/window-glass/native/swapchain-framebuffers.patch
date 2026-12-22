@@ -1,9 +1,10 @@
 Description: Keep the KMS framebuffer of each swapchain buffer
  Mutter registers a framebuffer for every frame and closes it when the next one
  is shown, both on the main thread. In NVIDIA's driver these calls take a lock
- that every GPU program on the computer shares, so the desktop stops whenever
- one of them holds it. A surface hands out the same few buffer objects in turn:
- register each one once and close its framebuffer when the buffer goes away.
+ that every GPU program on the computer shares, so the desktop stops when a
+ call has to wait for one of them. A surface hands out the same few buffer
+ objects in turn: register each one once and close its framebuffer when the
+ buffer goes away.
 Forwarded: no
 diff --git a/src/backends/native/meta-drm-buffer-gbm.c b/src/backends/native/meta-drm-buffer-gbm.c
 index b23d891..61b83b3 100644

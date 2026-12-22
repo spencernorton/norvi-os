@@ -4,7 +4,7 @@ All notable changes to NorviOS are documented here.
 
 ## Unreleased
 
-- Fewer short freezes on NVIDIA graphics while other programs start, stop or use the GPU: the desktop no longer waits for the driver twice on every frame. This works when the native window-glass libraries are active.
+- Fewer short freezes on NVIDIA graphics while other programs start, stop or use the GPU: for each frame it draws, the desktop no longer makes two driver calls that can wait for those programs. Fullscreen games and videos that are shown directly on the monitor work as before. This needs the native window-glass libraries to be active.
 
 - Shorter pauses when the desktop locks, unlocks, opens a menu or changes a style: GNOME Shell now looks up its style rules by class and id instead of trying every rule on every widget. This works when the native window-glass libraries are active.
 
