@@ -21,7 +21,8 @@ cd gnome-shell
 [ "$(dpkg-parsechangelog -S Version)" = 50.1-0ubuntu1.5 ]
 patch -p1 < "$here/st-rule-index.patch"
 # Ubuntu's own configuration, but only the one library that the patch changes.
-debian/rules override_dh_auto_configure
+# The outer dh hands down its compiler flags, which would replace Ubuntu's.
+env -u DH_INTERNAL_BUILDFLAGS $(dpkg-buildflags --list | sed 's/^/-u /') debian/rules override_dh_auto_configure
 ninja -C obj-x86_64-linux-gnu src/st/libst-18.so
 cd "$scratch"
 dpkg-source -x "$here/upstream/mutter_50.1-0ubuntu2.6.dsc" mutter
