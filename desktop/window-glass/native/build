@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Rebuild the exact Ubuntu sources in a disposable Ubuntu amd64 builder with the
-# GNOME Shell and Mutter build dependencies installed. Only stage the four
+# GJS, GNOME Shell and Mutter build dependencies installed. Only stage the five
 # private objects.
 set -eu
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -15,14 +15,24 @@ export DEB_BUILD_OPTIONS="nocheck noautodbgsym parallel=${BUILD_JOBS:-4}"
 # These are separate Debian source packages. The outer dh override selects
 # NorviOS binary packages that do not exist in Ubuntu's sources.
 unset DH_INTERNAL_OPTIONS DH_INTERNAL_OVERRIDE DH_OPTIONS
+# Ubuntu's own configuration, but only the one library that the patch changes.
+# The outer dh hands down its compiler flags, which would replace Ubuntu's.
+configure() {
+    env -u DH_INTERNAL_BUILDFLAGS $(dpkg-buildflags --list | sed 's/^/-u /') debian/rules override_dh_auto_configure
+}
+cd "$scratch"
+dpkg-source -x "$here/upstream/gjs_1.88.0-1.dsc" gjs
+cd gjs
+[ "$(dpkg-parsechangelog -S Version)" = 1.88.0-1 ]
+patch -p1 < "$here/gjs-gc-slices.patch"
+configure
+ninja -C obj-x86_64-linux-gnu libgjs.so.0.0.0
 cd "$scratch"
 dpkg-source -x "$here/upstream/gnome-shell_50.1-0ubuntu1.5.dsc" gnome-shell
 cd gnome-shell
 [ "$(dpkg-parsechangelog -S Version)" = 50.1-0ubuntu1.5 ]
 patch -p1 < "$here/st-rule-index.patch"
-# Ubuntu's own configuration, but only the one library that the patch changes.
-# The outer dh hands down its compiler flags, which would replace Ubuntu's.
-env -u DH_INTERNAL_BUILDFLAGS $(dpkg-buildflags --list | sed 's/^/-u /') debian/rules override_dh_auto_configure
+configure
 ninja -C obj-x86_64-linux-gnu src/st/libst-18.so
 cd "$scratch"
 dpkg-source -x "$here/upstream/mutter_50.1-0ubuntu2.6.dsc" mutter
@@ -33,4 +43,4 @@ install -m644 "$here/nvidia-texture-copies.patch" debian/patches/norvi-nvidia-te
 install -m644 "$here/swapchain-framebuffers.patch" debian/patches/norvi-swapchain-framebuffers.patch
 printf '\n%s\n' norvi-window-damage.patch norvi-nvidia-texture-copies.patch norvi-swapchain-framebuffers.patch >> debian/patches/series
 dpkg-buildpackage --build=any --no-sign --no-pre-clean -d
-python3 -I "$here/install-overlay.py" "$stage" ../libmutter-18-0_50.1-0ubuntu2.6_amd64.deb ../gnome-shell
+python3 -I "$here/install-overlay.py" "$stage" ../libmutter-18-0_50.1-0ubuntu2.6_amd64.deb ../gnome-shell ../gjs

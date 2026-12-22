@@ -81,12 +81,12 @@ License: GPL-3.0
 Comment: These files adapt the corresponding upstream v76 modules.
 
 Files: desktop/window-glass/native/upstream/*
-Copyright: The GNOME Shell, Mutter, Clutter and Debian/Ubuntu contributors
+Copyright: The GJS, GNOME Shell, Mutter, Clutter and Debian/Ubuntu contributors
 License: upstream-various
  The complete upstream source and Debian copyright file are included in the
  accompanying archives. The binary component installs those copyright terms
- in /usr/share/doc/norvi-window-glass/mutter-copyright.gz and
- gnome-shell-copyright.
+ in /usr/share/doc/norvi-window-glass/ as mutter-copyright.gz,
+ gnome-shell-copyright and gjs-copyright.
 
 License: GPL-3.0
  On Debian systems, the complete GNU General Public License version 3 is

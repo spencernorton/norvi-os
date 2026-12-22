@@ -14,11 +14,12 @@ DATA = Path('/usr/share/norvi-window-glass/native')
 MUTTER = '50.1-0ubuntu2.6'
 SHELL_VERSION = '50.1-0ubuntu1.5'
 PACKAGES = {'libmutter-18-0:amd64': MUTTER, 'gir1.2-mutter-18:amd64': MUTTER,
-            'gnome-shell': SHELL_VERSION, 'gnome-shell-common': SHELL_VERSION}
-UBUNTU_MANIFEST = '7280ee7f48608ce46044cce4b59e2aa654006b0a99ea32d867598aefcf884b6a'
+            'gnome-shell': SHELL_VERSION, 'gnome-shell-common': SHELL_VERSION,
+            'libgjs0:amd64': '1.88.0-1'}
+UBUNTU_MANIFEST = '7ecbd1d0bcd6c2159dc72b52d713c56d48d775f9b9e351545487cdcb730ba1cf'
 PAYLOAD_PATHS = {str(PRIVATE / name) for name in ('loader-audit.so', 'libmutter-18.so.0',
                                                   'libmutter-clutter-18.so.0', 'libmutter-cogl-18.so.0',
-                                                  'libst-18.so')}
+                                                  'libst-18.so', 'libgjs.so.0')}
 
 
 def matches(manifest, *, checksum=None, paths=None):

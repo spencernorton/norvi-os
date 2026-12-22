@@ -62,7 +62,8 @@ with (state / 'shell.log').open('w') as log:
                       maps=sorted({line.split()[-1] for line in lines
                                    if 'norvi-window-glass' in line or 'libmutter-18.so' in line
                                    or 'libmutter-clutter-18.so' in line
-                                   or 'libmutter-cogl-18.so' in line or 'libst-18.so' in line}))
+                                   or 'libmutter-cogl-18.so' in line or 'libst-18.so' in line
+                                   or 'libgjs.so' in line}))
         print(json.dumps(result, sort_keys=True))
         assert result['bounds'] == result['effects'] == expected
         # any, type, id, weight, order, import, list, inside, child, state, both
@@ -84,10 +85,17 @@ with (state / 'shell.log').open('w') as log:
         assert all('norvi-window-glass' not in path for path in result['child']['maps'])
         assert len(result['child']['maps']) == 3, result
         private = [path for path in result['maps'] if 'norvi-window-glass' in path]
-        assert len(private) == (5 if expected else 0), result
-        assert len(result['maps']) == (5 if expected else 4), result
+        assert len(private) == (6 if expected else 0), result
+        assert len(result['maps']) == (6 if expected else 5), result
         assert b'norvi-window-glass' not in (own / 'environ').read_bytes()
         assert b'NORVI_WINDOW_GLASS_LAUNCH_PID' not in (own / 'environ').read_bytes()
+        if sys.argv[2] == 'base':
+            still_open = lambda: '/opt/test/run-linux.py' in map(os.path.realpath, (own / 'fd').iterdir())
+            assert still_open()
+            end = time.monotonic() + 15
+            while still_open():
+                assert time.monotonic() < end, 'The garbage collector did not close the file.'
+                time.sleep(.1)
     finally:
         shell.terminate()
         try: shell.wait(timeout=5)

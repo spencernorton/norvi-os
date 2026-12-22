@@ -117,6 +117,10 @@ Build-Depends-Arch:
  mesa-common-dev [amd64],
  sassc [amd64],
  terser [amd64],
+ gir1.2-girepository-3.0-dev (>= 2.86.0-7~) [amd64],
+ libffi-dev [amd64],
+ libmozjs-140-dev [amd64],
+ libreadline-dev [amd64],
  gnome-shell [amd64],
  gettext [amd64],
  python3 [amd64],
@@ -173,9 +177,9 @@ Description: Live window glass for the NorviOS desktop
  Updates outside a window's glass can reuse its backdrop. Custom materials
  continue to use their selected effects. A matched Ubuntu Wayland session
  can use private compositor libraries. They limit redraws to the damaged area,
- look up style rules without trying each one, and keep NVIDIA's driver from
- holding a copy of large textures in RAM. Ubuntu retains ownership of its
- system compositor and can update it independently.
+ look up style rules without trying each one, collect garbage in short slices,
+ and keep NVIDIA's driver from holding a copy of large textures in RAM. Ubuntu
+ retains ownership of its system compositor and can update it independently.
 
 Package: gnome-shell-extension-norvi-notifications
 Architecture: all

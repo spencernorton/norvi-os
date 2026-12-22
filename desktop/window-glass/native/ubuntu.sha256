@@ -12,3 +12,5 @@ dffee16faafc829f4d77eb0d8f2d267614b2f3f261944b458b8127f89c8506ab  /usr/lib/gnome
 b20c6c59657f2c5cf940c00107e02a394b172f60a7299711e84ed092c85e21f8  /usr/lib/gnome-shell/libst-18.so
 2a74e3faaa1d0d175193f9934d71b20b7a3aa0172ab2aca7a342941dca81cfc5  /usr/lib/gnome-shell/Shell-18.typelib
 91ab2d7e3e0c05c4c165d32bef7cbc8ad582243959909fb7a5b312ad7adc2756  /usr/lib/gnome-shell/St-18.typelib
+a8e0a97608b2879004af69ded20a0c409302f0d4cb1741d26e1d2c36e1dc6f97  /usr/lib/x86_64-linux-gnu/libgjs.so.0
+b6b38d658e5f71e3a321ff8e01971e95b03ee63dc51178a71e44557704c1921e  /usr/lib/x86_64-linux-gnu/gjs/girepository-1.0/GjsPrivate-1.0.typelib

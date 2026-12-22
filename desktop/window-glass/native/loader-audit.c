@@ -17,12 +17,14 @@
 #define CLUTTER "libmutter-clutter-18.so.0"
 #define COGL "libmutter-cogl-18.so.0"
 #define ST "libst-18.so"
+#define GJS "libgjs.so.0"
 #define MUTTER_PATH "/lib/x86_64-linux-gnu/" MUTTER
 #define CLUTTER_PATH "/lib/x86_64-linux-gnu/mutter-18/" CLUTTER
 #define COGL_PATH "/lib/x86_64-linux-gnu/mutter-18/" COGL
 #define ST_PATH "/lib/gnome-shell/" ST
+#define GJS_PATH "/lib/x86_64-linux-gnu/" GJS
 
-static char mutter_fd[40], clutter_fd[40], cogl_fd[40], st_fd[40];
+static char mutter_fd[40], clutter_fd[40], cogl_fd[40], st_fd[40], gjs_fd[40];
 /* All assignments passed by the selector are ordinary glibc-owned initial
  * environment strings. Also erase the original bytes exposed by procfs. */
 static void
@@ -42,7 +44,7 @@ la_version (unsigned int supported)
 {
     const char executable[] = "/usr/bin/gnome-shell";
     char path[sizeof executable];
-    int mutter, clutter, cogl, st;
+    int mutter, clutter, cogl, st, gjs;
 
     char expected_pid[32];
     const char *audit = getenv ("LD_AUDIT");
@@ -69,17 +71,20 @@ la_version (unsigned int supported)
     clutter = open (PRIVATE CLUTTER, O_RDONLY | O_CLOEXEC);
     cogl = open (PRIVATE COGL, O_RDONLY | O_CLOEXEC);
     st = open (PRIVATE ST, O_RDONLY | O_CLOEXEC);
-    if (mutter == -1 || clutter == -1 || cogl == -1 || st == -1) {
+    gjs = open (PRIVATE GJS, O_RDONLY | O_CLOEXEC);
+    if (mutter == -1 || clutter == -1 || cogl == -1 || st == -1 || gjs == -1) {
         if (mutter != -1) close (mutter);
         if (clutter != -1) close (clutter);
         if (cogl != -1) close (cogl);
         if (st != -1) close (st);
+        if (gjs != -1) close (gjs);
         return 0;
     }
     snprintf (mutter_fd, sizeof mutter_fd, "/proc/self/fd/%d", mutter);
     snprintf (clutter_fd, sizeof clutter_fd, "/proc/self/fd/%d", clutter);
     snprintf (cogl_fd, sizeof cogl_fd, "/proc/self/fd/%d", cogl);
     snprintf (st_fd, sizeof st_fd, "/proc/self/fd/%d", st);
+    snprintf (gjs_fd, sizeof gjs_fd, "/proc/self/fd/%d", gjs);
     return LAV_CURRENT;
 }
 
@@ -103,6 +108,10 @@ la_objsearch (const char *name, uintptr_t *cookie, unsigned int flag)
         if (strcmp (name, ST) == 0 || strcmp (name, ST_PATH) == 0 ||
             strcmp (name, "/usr" ST_PATH) == 0)
             return st_fd;
+        if (strcmp (name, GJS) == 0 || strcmp (name, GJS_PATH) == 0 ||
+            strcmp (name, "/usr" GJS_PATH) == 0 || strcmp (name, GJS_PATH ".0.0") == 0 ||
+            strcmp (name, "/usr" GJS_PATH ".0.0") == 0)
+            return gjs_fd;
     }
     return (char *) name;
 }
