@@ -524,3 +524,53 @@ test('popup blur surface disconnects before-paint sync on update, hide and destr
     surface.destroy();
     assert.equal(stage.handlers.size, 0);
 });
+
+test('an unchanged popup or overview style does not restyle the Shell', async () => {
+    let style = 2, changes = 0;
+    const classes = new Set();
+    const Main = {
+        layoutManager: {keyboardBox: {get_children: () => []}},
+        uiGroup: {
+            add_style_class_name(name) { changes += !classes.has(name); classes.add(name); },
+            remove_style_class_name(name) { changes += classes.delete(name); },
+        },
+    };
+    const shell = {
+        'gi://Meta': {default: {}},
+        'resource:///org/gnome/shell/ui/main.js': Main,
+    };
+    const styles = {get_component_style: () => style, connect_system_style_changes() {}};
+    const {PopupBlur} = await gjs('../popup/index.js', {
+        ...shell,
+        'gi://GLib': {default: {}},
+        '../../conveniences/style.js': styles,
+        './actors.js': {has_style_class() {}, is_internal_actor() {}},
+        './targets.js': {
+            DEFAULT_CORNER_RADIUS: {}, POPUP_CORNER_RADII: [], PopupBlurTargets: class {},
+            POPUP_BACKGROUND_STYLES: ['clear', 'light', 'dark'], POPUP_SURFACE_STYLES: ['surface-clear'],
+        },
+        './surface/blur_surface.js': {PopupBlurSurface: class {}},
+        './message_stacks.js': {PopupBlurMessageStacks: class {}},
+    });
+    const {OverviewBlur} = await gjs('../overview.js', {
+        ...shell,
+        'resource:///org/gnome/shell/ui/workspaceAnimation.js': {WorkspaceAnimationController: class {}},
+        '../pipelines/pipeline.js': {Pipeline: class {}},
+        '../conveniences/style.js': styles,
+    });
+    const popup = new PopupBlur({}, {popup: {OVERRIDE_BACKGROUND: true}}, {});
+    const overview = new OverviewBlur({}, {overview: {}}, {});
+    const update = () => {
+        changes = 0;
+        popup.update_background();
+        overview.update_components_classname();
+        return changes;
+    };
+
+    assert.equal(update(), 2);
+    assert.deepEqual([...classes], ['dark', 'overview-components-dark']);
+    assert.equal(update(), 0);
+    style = 1;
+    assert.equal(update(), 4);
+    assert.deepEqual([...classes], ['light', 'overview-components-light']);
+});
