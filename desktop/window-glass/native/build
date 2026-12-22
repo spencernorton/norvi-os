@@ -30,6 +30,7 @@ cd mutter
 [ "$(dpkg-parsechangelog -S Version)" = 50.1-0ubuntu2.6 ]
 install -m644 "$here/surface-damage.patch" debian/patches/norvi-window-damage.patch
 install -m644 "$here/nvidia-texture-copies.patch" debian/patches/norvi-nvidia-texture-copies.patch
-printf '\n%s\n' norvi-window-damage.patch norvi-nvidia-texture-copies.patch >> debian/patches/series
+install -m644 "$here/swapchain-framebuffers.patch" debian/patches/norvi-swapchain-framebuffers.patch
+printf '\n%s\n' norvi-window-damage.patch norvi-nvidia-texture-copies.patch norvi-swapchain-framebuffers.patch >> debian/patches/series
 dpkg-buildpackage --build=any --no-sign --no-pre-clean -d
 python3 -I "$here/install-overlay.py" "$stage" ../libmutter-18-0_50.1-0ubuntu2.6_amd64.deb ../gnome-shell
