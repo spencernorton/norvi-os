@@ -29,7 +29,7 @@ A newer Ubuntu package, an unrecognized OS, a changed system library, an incompl
 
 ## Memory
 
-NVIDIA's OpenGL driver keeps an ordinary memory copy of every texture. The copy only occupies RAM once something touches it, and GNOME Shell's usual way of uploading an image and building its mipmaps does. `nvidia-texture-copies.patch` uploads through a pixel buffer and declares every mipmap level first, so the copies stay empty. It acts only when the OpenGL vendor is NVIDIA.
+NVIDIA's OpenGL driver keeps an ordinary memory copy of every texture. The copy only occupies RAM once something touches it, and GNOME Shell's usual way of uploading an image and building its mipmaps does. `nvidia-texture-copies.patch` uploads through a pixel buffer and declares every mipmap level first, so the copies stay empty. It acts only when the OpenGL vendor is NVIDIA and the kernel module saves all video memory while the computer sleeps, which Ubuntu's NVIDIA packages turn on. Without that, the driver restores textures from those copies. A masked `sleep.target` also qualifies.
 
 An eligible launch also fixes two glibc malloc thresholds at 1 MiB. By default glibc raises them after it frees a large buffer. The next ones then come from the heap and leave gaps that are never returned to the system. The loader clears `GLIBC_TUNABLES` once glibc has read it, so applications started from the Shell keep the defaults.
 
@@ -43,4 +43,4 @@ python3 -I desktop/window-glass/native/tests/run-linux.py "$STAGE" \
     "$UBUNTU_MUTTER_DEB" "$UBUNTU_GIR_DEB"
 ```
 
-Each case starts GNOME Shell with a virtual monitor, a private Wayland session and a new home. An extension queries both GObject signals and launches a child that opens Mutter. The fixture checks the shell executable, mapped objects and child environment. The fallback cases cover a simulated newer Ubuntu revision, user opt-out, a modified stock library, missing files, an empty manifest, another OS release, a changed Ubuntu unit and a new vendor-provided Ubuntu instance service.
+Each case starts GNOME Shell with a virtual monitor, a private Wayland session and a new home. An extension queries both GObject signals and launches a child that opens Mutter. The fixture checks the shell executable, mapped objects and child environment. The fallback cases cover a simulated newer Ubuntu revision, user opt-out, an earlier crash, a modified stock library, missing files, an empty manifest, another OS release, a changed Ubuntu unit and a new vendor-provided Ubuntu instance service.

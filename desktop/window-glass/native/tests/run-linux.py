@@ -44,6 +44,7 @@ with tempfile.TemporaryDirectory() as temp:
         '<standard_session_servicedirs/><policy context="default"><allow send_destination="*"/>'
         '<allow eavesdrop="true"/><allow own="*"/></policy></busconfig>')
     for name, expect in [('base', 'native'), ('ubuntu-update', 'stock'), ('user-disabled', 'stock'),
+                         ('earlier-crash', 'stock'),
                          ('user-tunables', 'stock'), ('unqualified-library', 'stock'),
                          ('missing-payload', 'stock'), ('missing-cogl', 'stock'),
                          ('missing-selector', 'stock'), ('unsupported-os', 'stock'),

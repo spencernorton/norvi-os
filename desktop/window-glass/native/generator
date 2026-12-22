@@ -31,4 +31,6 @@ cat > "$dir/00-norvi-window-glass.conf" <<'UNIT'
 [Service]
 ExecStart=
 ExecStart=:/bin/sh -c 'if test -x /usr/libexec/norvi-window-glass/compatible && /usr/libexec/norvi-window-glass/compatible "$@"; then export NORVI_WINDOW_GLASS_LAUNCH_PID=$$ LD_AUDIT=/usr/lib/x86_64-linux-gnu/norvi-window-glass/loader-audit.so GLIBC_TUNABLES=glibc.malloc.mmap_threshold=1048576:glibc.malloc.trim_threshold=1048576; fi; exec /usr/bin/gnome-shell "$@"' sh --mode=ubuntu
+# Exit status 1 is a failed start. A slow sign-out ends in "timeout" and does not count.
+ExecStopPost=-:/bin/sh -c 'case $SERVICE_RESULT:$EXIT_STATUS in success:1|core-dump:*|signal:*|protocol:*) d=${XDG_STATE_HOME:-$HOME/.local/state}/norvi-window-glass; mkdir -p "$d" && cat /proc/sys/kernel/random/boot_id > "$d/crashed-boot";; esac'
 UNIT

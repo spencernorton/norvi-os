@@ -48,6 +48,11 @@ def qualifies():
     config = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config')
     if (config / 'norvi-window-glass/disable-native').exists():
         return False
+    state = Path(os.environ.get('XDG_STATE_HOME') or Path.home() / '.local/state')
+    crashed = state / 'norvi-window-glass/crashed-boot'
+    if crashed.exists() and crashed.read_text() == Path('/proc/sys/kernel/random/boot_id').read_text():
+        print('GNOME Shell crashed earlier in this boot. Using the Ubuntu libraries.', file=sys.stderr)
+        return False
     release = dict(line.split('=', 1) for line in Path('/etc/os-release').read_text().splitlines()
                    if '=' in line)
     if release.get('ID', '').strip('"') != 'ubuntu' or release.get('VERSION_CODENAME', '').strip('"') != 'resolute':

@@ -3,6 +3,8 @@ Description: Keep NVIDIA from holding a copy of every texture in RAM
  once touched, which client-memory uploads and glGenerateMipmap on a texture
  with a single declared level both do. Upload through a pixel buffer, and
  declare every level before generating them. Other drivers are unaffected.
+ The driver restores textures from these copies after the computer slept, so
+ leave them alone unless the kernel module saves all of the video memory.
 Forwarded: no
 diff --git a/cogl/cogl/driver/gl/cogl-driver-gl-private.h b/cogl/cogl/driver/gl/cogl-driver-gl-private.h
 index 397951f..8131de7 100644
@@ -20,7 +22,7 @@ index 397951f..8131de7 100644
    int active_texture_unit;
  
 diff --git a/cogl/cogl/driver/gl/cogl-texture-driver-gl.c b/cogl/cogl/driver/gl/cogl-texture-driver-gl.c
-index 0d03551..7d361f4 100644
+index 0d03551..bc75ee3 100644
 --- a/cogl/cogl/driver/gl/cogl-texture-driver-gl.c
 +++ b/cogl/cogl/driver/gl/cogl-texture-driver-gl.c
 @@ -33,6 +33,7 @@
@@ -103,7 +105,7 @@ index 0d03551..7d361f4 100644
    driver_klass->pixel_format_to_gl (driver_gl,
                                      cogl_bitmap_get_format (upload_bmp),
                                      NULL, /* internal format */
-@@ -456,6 +515,71 @@ cogl_texture_gl_set_max_level (CoglTexture *texture,
+@@ -456,6 +515,83 @@ cogl_texture_gl_set_max_level (CoglTexture *texture,
      }
  }
  
@@ -164,6 +166,18 @@ index 0d03551..7d361f4 100644
 +      GE (driver, glCopyImageSubData (saved, GL_TEXTURE_2D, 0, 0, 0, 0,
 +                                      tex_2d->gl_texture, GL_TEXTURE_2D, 0, 0, 0, 0,
 +                                      width, height, 1));
++
++      /* Most likely out of video memory. The first level is all it had. */
++      if (cogl_driver_gl_get_gl_error (driver_gl) != GL_NO_ERROR)
++        {
++          g_warning ("Failed to declare the mipmap levels of a %dx%d texture",
++                     width, height);
++          GE (driver, glTexImage2D (GL_TEXTURE_2D, 0, tex_2d->gl_internal_format,
++                                    width, height, 0, gl_format, gl_type, NULL));
++          GE (driver, glCopyImageSubData (saved, GL_TEXTURE_2D, 0, 0, 0, 0,
++                                          tex_2d->gl_texture, GL_TEXTURE_2D, 0, 0, 0, 0,
++                                          width, height, 1));
++        }
 +    }
 +
 +  _cogl_delete_gl_texture (ctx, driver, saved);
@@ -175,12 +189,13 @@ index 0d03551..7d361f4 100644
  static void
  cogl_texture_driver_gl_texture_2d_generate_mipmap (CoglTextureDriver *tex_driver,
                                                     CoglTexture2D     *tex_2d)
-@@ -467,6 +591,15 @@ cogl_texture_driver_gl_texture_2d_generate_mipmap (CoglTextureDriver *tex_driver
+@@ -467,6 +603,16 @@ cogl_texture_driver_gl_texture_2d_generate_mipmap (CoglTextureDriver *tex_driver
    GLuint gl_handle;
    GLenum gl_target;
  
 +  /* Textures that wrap someone else's storage have no internal format here. */
-+  if (cogl_texture_get_max_level_set (texture) == 0 &&
++  if (n_levels > 1 &&
++      cogl_texture_get_max_level_set (texture) == 0 &&
 +      tex_2d->gl_internal_format != 0 &&
 +      has_costly_shadow (ctx, tex_2d->internal_format,
 +                         cogl_texture_get_width (texture),
@@ -191,7 +206,7 @@ index 0d03551..7d361f4 100644
    if (cogl_texture_get_max_level_set (texture) != n_levels - 1)
      cogl_texture_gl_set_max_level (texture, n_levels - 1);
  
-@@ -525,6 +658,13 @@ cogl_texture_driver_gl_texture_2d_copy_from_bitmap (CoglTextureDriver *tex_drive
+@@ -525,6 +671,13 @@ cogl_texture_driver_gl_texture_2d_copy_from_bitmap (CoglTextureDriver *tex_drive
                                      &gl_format,
                                      &gl_type);
  
@@ -206,17 +221,45 @@ index 0d03551..7d361f4 100644
      cogl_texture_gl_set_max_level (tex, level);
  
 diff --git a/cogl/cogl/driver/gl/gl3/cogl-driver-gl3.c b/cogl/cogl/driver/gl/gl3/cogl-driver-gl3.c
-index be3061e..6997900 100644
+index be3061e..b9e184e 100644
 --- a/cogl/cogl/driver/gl/gl3/cogl-driver-gl3.c
 +++ b/cogl/cogl/driver/gl/gl3/cogl-driver-gl3.c
-@@ -670,6 +670,11 @@ cogl_driver_gl3_update_features (CoglDriver   *driver,
+@@ -537,6 +537,26 @@ check_glsl_version (CoglDriverGL  *driver,
+   return TRUE;
+ }
+ 
++/* After the computer slept, NVIDIA restores textures from its copies in RAM,
++ * unless its kernel module saves all of the video memory itself. */
++static gboolean
++video_memory_survives_sleep (void)
++{
++  g_autofree char *sleep_target = NULL;
++  g_autofree char *params = NULL;
++
++  sleep_target = g_file_read_link ("/etc/systemd/system/sleep.target", NULL);
++  if (g_strcmp0 (sleep_target, "/dev/null") == 0)
++    return TRUE;
++
++  if (!g_file_get_contents ("/proc/driver/nvidia/params", &params, NULL, NULL))
++    return FALSE;
++
++  return strstr (params, "PreserveVideoMemoryAllocations: 1\n") ||
++         (strstr (params, "PreserveVideoMemoryAllocations: 2\n") &&
++          strstr (params, "UseKernelSuspendNotifiers: 1\n"));
++}
++
+ static gboolean
+ cogl_driver_gl3_update_features (CoglDriver   *driver,
+                                  CoglRenderer *renderer,
+@@ -670,6 +690,12 @@ cogl_driver_gl3_update_features (CoglDriver   *driver,
        return FALSE;
      }
  
 +  priv_gl->shadows_textures =
 +    g_strcmp0 (cogl_driver_gl_get_gl_string (COGL_DRIVER_GL (driver), GL_VENDOR),
 +               "NVIDIA Corporation") == 0 &&
-+    GE_HAS (driver, glCopyImageSubData);
++    GE_HAS (driver, glCopyImageSubData) &&
++    video_memory_survives_sleep ();
 +
    return TRUE;
  }

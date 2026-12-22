@@ -37,6 +37,15 @@ with (state / 'shell.log').open('w') as log:
                                          env=dict([tunables.split('=', 1)]))
         for name in ('mmap_threshold', 'trim_threshold'):
             assert f'glibc.malloc.{name}: 0x100000 ' in listed, listed
+        stop = shlex.split(next(line.removeprefix('ExecStopPost=-:') for line in generated.read_text().splitlines()
+                                if line.startswith('ExecStopPost=-:')))
+        crashed = state / 'norvi-window-glass/crashed-boot'
+        for outcome, status, recorded in (('success', '0', False), ('timeout', 'KILL', False),
+                                          ('success', '1', True), ('core-dump', 'ABRT', True)):
+            crashed.unlink(missing_ok=True)
+            subprocess.run(stop, check=True, env={**os.environ, 'SERVICE_RESULT': outcome, 'EXIT_STATUS': status})
+            assert crashed.exists() == recorded, (outcome, status)
+        if sys.argv[2] != 'earlier-crash': crashed.unlink()
     shell = subprocess.Popen([*cmd, '--headless', '--no-x11', '--wayland-display=test-wayland',
                              '--virtual-monitor', '1024x768@60'], stdout=log, stderr=log)
     try:
