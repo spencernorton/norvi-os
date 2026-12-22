@@ -1,3 +1,4 @@
+import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 
@@ -316,7 +317,20 @@ export const PopupBlurSurface = class PopupBlurSurface {
             if (!this.actor)
                 return;
             this.update();
+            this.allocate_before_paint();
         });
+    }
+
+    // The new position already applies to this frame, but the new size would
+    // wait for the next layout: the blur would trail a popup that is resizing
+    // by one frame and leave a strip of it clear.
+    allocate_before_paint() {
+        const { width, height } = this.placement;
+        if (!this.blur_actor?.mapped || !(width > 0 && height > 0))
+            return;
+        const box = new Clutter.ActorBox();
+        box.init_rect(0, 0, width, height);
+        this.blur_actor.allocate(box);
     }
 
     queue_update() {

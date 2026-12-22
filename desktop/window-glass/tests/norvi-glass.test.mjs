@@ -455,6 +455,7 @@ test('popup blur surface disconnects before-paint sync on update, hide and destr
     };
     const idleCallbacks = [];
     const {PopupBlurSurface} = await gjs('../popup/surface/blur_surface.js', {
+        'gi://Clutter': {default: {ActorBox: class { init_rect(...rect) { this.rect = rect; } }}},
         'gi://GLib': {default: {
             PRIORITY_DEFAULT_IDLE: 200,
             SOURCE_REMOVE: false,
@@ -468,6 +469,8 @@ test('popup blur surface disconnects before-paint sync on update, hide and destr
         './placement.js': {PopupBlurSurfacePlacement: class {
             ready = true;
             offscreen = false;
+            width = 300;
+            height = 200;
             get_surface_geometry() { return {x: 10, y: 20, width: 300, height: 200}; }
             has_surface_geometry_changed() { return true; }
             has_valid_geometry() { return true; }
@@ -485,8 +488,10 @@ test('popup blur surface disconnects before-paint sync on update, hide and destr
         './stack.js': {getSurfaceSibling: () => null, registerSurface: () => {}, unregisterSurface: () => {}},
     }, global);
 
+    const allocated = [];
     const actor = {
         visible: true, mapped: true, opacity: 255,
+        allocate(box) { allocated.push(box.rect); },
         show() { this.visible = true; },
         hide() { this.visible = false; },
         get_parent() { return parent; },
@@ -512,6 +517,8 @@ test('popup blur surface disconnects before-paint sync on update, hide and destr
     stage.emit('before-paint');
     assert.equal(stage.handlers.size, 0);
     assert.equal(idleCallbacks.length, 0);
+    // The blur takes the popup's new size in this same frame.
+    assert.deepEqual(allocated, [[0, 0, 300, 200]]);
 
     // Hide and destroy clean up any armed before-paint handler.
     surface.queue_geometry_sync();
