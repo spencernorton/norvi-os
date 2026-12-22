@@ -2,6 +2,21 @@
   "version": 1,
   "files": [
     {
+      "path": "desktop/window-glass/native/upstream/gjs_1.88.0-1.debian.tar.xz",
+      "url": "https://launchpadlibrarian.net/852329095/gjs_1.88.0-1.debian.tar.xz",
+      "sha256": "ab1fd97541d087a982438c735758fb02736dfd078f2cdffdaa90d39f797510ee"
+    },
+    {
+      "path": "desktop/window-glass/native/upstream/gjs_1.88.0-1.dsc",
+      "url": "https://launchpadlibrarian.net/852329097/gjs_1.88.0-1.dsc",
+      "sha256": "9b689ed1cdf2372ae7567085256b1485edaaf36b93abe9a1ceb20bddb200de40"
+    },
+    {
+      "path": "desktop/window-glass/native/upstream/gjs_1.88.0.orig.tar.xz",
+      "url": "https://launchpadlibrarian.net/852329093/gjs_1.88.0.orig.tar.xz",
+      "sha256": "30a0b9f3317e8e60b1896db2903c70e8b0cd33df953c328755803a75191dc453"
+    },
+    {
       "path": "desktop/window-glass/native/upstream/gnome-shell_50.1-0ubuntu1.5.debian.tar.xz",
       "url": "https://launchpadlibrarian.net/882142378/gnome-shell_50.1-0ubuntu1.5.debian.tar.xz",
       "sha256": "a2f9896dd3e440a7cefe10df9d40ca4fd2023a04b9a9ab824ccbb7cacc2a7bd7"

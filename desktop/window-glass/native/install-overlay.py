@@ -18,7 +18,8 @@ LIBRARIES = {
     f'usr/lib/{ARCH}/libmutter-18.so.0': b'damaged-with-bounds\0',
 }
 STYLE = Path('obj-x86_64-linux-gnu/src/st/libst-18.so')
-PAYLOAD = ('loader-audit.so', *(Path(item).name for item in LIBRARIES), STYLE.name)
+SCRIPT = Path('obj-x86_64-linux-gnu/libgjs.so.0.0.0')
+PAYLOAD = ('loader-audit.so', *(Path(item).name for item in LIBRARIES), STYLE.name, 'libgjs.so.0')
 
 
 def seal(stage):
@@ -30,7 +31,7 @@ def seal(stage):
     (stage / DATA / 'payload.sha256').write_text(''.join(lines))
 
 
-def install(binary, shell, stage):
+def install(binary, shell, gjs, stage):
     control = subprocess.check_output(['dpkg-deb', '-f', binary, 'Package', 'Architecture'], text=True)
     if control.splitlines() != ['Package: libmutter-18-0', 'Architecture: amd64']:
         raise SystemExit('Expected an amd64 libmutter-18-0 build.')
@@ -48,6 +49,9 @@ def install(binary, shell, stage):
         if b'rule_index_free\0' not in (shell / STYLE).read_bytes():
             raise SystemExit(f'Patched marker missing from {STYLE.name}')
         shutil.copyfile(shell / STYLE, libdir / STYLE.name)
+        if b'(Big Hammer slice)\0' not in (gjs / SCRIPT).read_bytes():
+            raise SystemExit(f'Patched marker missing from {SCRIPT.name}')
+        shutil.copyfile(gjs / SCRIPT, libdir / 'libgjs.so.0')
         subprocess.run(['cc', '-O2', '-fPIC', '-shared', '-Wall', '-Wextra', '-Werror',
                         '-Wl,-z,relro,-z,now,--build-id=sha1', str(HERE / 'loader-audit.c'),
                         '-o', str(libdir / 'loader-audit.so')], check=True)
@@ -58,6 +62,7 @@ def install(binary, shell, stage):
             'usr/share/doc/norvi-window-glass/mutter-copyright':
                 extracted / 'usr/share/doc/libmutter-18-0/copyright',
             'usr/share/doc/norvi-window-glass/gnome-shell-copyright': shell / 'debian/copyright',
+            'usr/share/doc/norvi-window-glass/gjs-copyright': gjs / 'debian/copyright',
         }.items():
             destination = stage / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
@@ -73,8 +78,9 @@ if __name__ == '__main__':
     parser.add_argument('binary', nargs='?', type=Path,
                         help='Patched Mutter build. Omit to seal the final payload after Debian stripping.')
     parser.add_argument('shell', nargs='?', type=Path, help='Built GNOME Shell source tree.')
+    parser.add_argument('gjs', nargs='?', type=Path, help='Built GJS source tree.')
     args = parser.parse_args()
     if args.binary:
-        install(args.binary.resolve(), args.shell.resolve(), args.stage)
+        install(args.binary.resolve(), args.shell.resolve(), args.gjs.resolve(), args.stage)
     else:
         seal(args.stage)

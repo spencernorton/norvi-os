@@ -74,6 +74,8 @@ export default class LoaderProbe extends Extension {
             styles: styles(),
             child: JSON.parse(output),
         };
+        // Nothing keeps this. It stays open until the garbage collector finds it.
+        Gio.File.new_for_path('/opt/test/run-linux.py').read(null);
         GLib.file_set_contents(GLib.build_filenamev([GLib.get_user_state_dir(), 'result.json']),
                                JSON.stringify(result));
     }
