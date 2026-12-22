@@ -101,10 +101,11 @@ jobs:
             cp /tmp/one/*.deb dist/deb/
           fi
           (cd dist/deb && sha256sum -- *.deb > SHA256SUMS.txt)
-      - name: Signals during a sliced garbage collection
+      - name: Signals and drawing during a sliced garbage collection
         run: |
-          LD_LIBRARY_PATH=/tmp/glass-package/usr/lib/x86_64-linux-gnu/norvi-window-glass \
-            gjs -m desktop/window-glass/native/tests/gc-closures.js
+          export LD_LIBRARY_PATH=/tmp/glass-package/usr/lib/x86_64-linux-gnu/norvi-window-glass
+          gjs -m desktop/window-glass/native/tests/gc-closures.js
+          gjs -m desktop/window-glass/native/tests/gc-busy.js
       - name: Load the private libraries in a headless Shell
         run: |
           if ! sha256sum --check --quiet desktop/window-glass/native/ubuntu.sha256; then
