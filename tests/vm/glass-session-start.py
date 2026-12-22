@@ -43,11 +43,11 @@ def reference_build():
 
 def prepare_user_extension():
     hook = VENDOR / 'org.gnome.Shell@ubuntu.service.d/20-norvi-prepare-extension.conf'
-    commands = [line.removeprefix('ExecStartPre=-') for line in hook.read_text().splitlines()
-                if line.startswith('ExecStartPre=-')]
-    if commands != ['/usr/libexec/norvi-window-glass/prepare-extension']:
+    commands = [line.removeprefix('ExecStartPre=-:') for line in hook.read_text().splitlines()
+                if line.startswith('ExecStartPre=-:')]
+    if len(commands) != 1 or 'exec /usr/libexec/norvi-window-glass/prepare-extension' not in commands[0]:
         raise RuntimeError('The packaged Ubuntu login hook is missing or unexpected')
-    subprocess.run(commands, check=True)
+    subprocess.run(shlex.split(commands[0]), check=True)
 
 
 def start_command(reference):

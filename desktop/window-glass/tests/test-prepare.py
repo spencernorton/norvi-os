@@ -4,6 +4,8 @@ import hashlib
 import os
 from pathlib import Path
 import runpy
+import shlex
+import subprocess
 import tarfile
 import tempfile
 import unittest
@@ -153,6 +155,23 @@ class BridgeTest(unittest.TestCase):
         self.assertFalse(self.enable())
         self.assertEqual(saved.read_text(), 'mine')
         self.assertOriginal(*ENTRIES)
+
+
+class SignInHookTest(unittest.TestCase):
+    def test_starts_the_helper_only_for_a_personal_copy(self):
+        line = (HERE / '20-norvi-prepare-extension.conf').read_text().split('ExecStartPre=')[1]
+        # '-' ignores a failure and ':' leaves $HOME to the shell.
+        self.assertTrue(line.startswith('-:/bin/sh -c '))
+        command = shlex.split(line[2:].replace('/usr/libexec/norvi-window-glass/prepare-extension', 'echo started'))
+        with tempfile.TemporaryDirectory() as home:
+            def run(**extra):
+                return subprocess.run(command, env={'PATH': '/usr/bin:/bin', 'HOME': home, **extra},
+                                      stdout=subprocess.PIPE, text=True, check=True).stdout
+            self.assertEqual(run(), '')
+            for base, extra in ((Path(home) / '.local/share', {}), (Path(home) / 'data', {'XDG_DATA_HOME': home + '/data'})):
+                self.assertEqual(run(**extra), '')
+                (base / 'gnome-shell/extensions/blur-my-shell@aunetx').mkdir(parents=True)
+                self.assertEqual(run(**extra), 'started\n')
 
 
 if __name__ == '__main__':
