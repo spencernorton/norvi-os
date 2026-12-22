@@ -88,6 +88,35 @@ Build-Depends-Arch:
  xkb-data [amd64],
  xwayland (>= 2:23.1.0) [amd64],
  zenity [amd64],
+ appstream [amd64],
+ gjs (>= 1.87.1) [amd64],
+ gir1.2-gcr-4-dev [amd64],
+ gir1.2-gdkpixbuf-2.0-dev [amd64],
+ gir1.2-polkitagent-1.0-dev [amd64],
+ gnome-control-center-dev [amd64],
+ libasound2-dev [amd64],
+ libatk-bridge2.0-dev [amd64],
+ libecal2.0-dev (>= 3.45) [amd64],
+ libedataserver1.2-dev (>= 3.45) [amd64],
+ libgcr-4-dev (>= 3.90.0) [amd64],
+ libgirepository-2.0-dev (>= 2.86.0) [amd64],
+ libgjs-dev (>= 1.87.1) [amd64],
+ libgnome-autoar-0-dev [amd64],
+ libgnome-bluetooth-3.0-dev (>= 3.9.0) [amd64],
+ libgnome-menu-3-dev [amd64],
+ libgstreamer1.0-dev [amd64],
+ libgstreamer-plugins-base1.0-dev [amd64],
+ libibus-1.0-dev [amd64],
+ libmutter-18-dev (>= 50.0) [amd64],
+ libxml2-utils [amd64],
+ libnm-dev [amd64],
+ libpolkit-agent-1-dev [amd64],
+ libpulse-dev [amd64],
+ libsecret-1-dev [amd64],
+ libxml2-dev [amd64],
+ mesa-common-dev [amd64],
+ sassc [amd64],
+ terser [amd64],
  gnome-shell [amd64],
  gettext [amd64],
  python3 [amd64],
@@ -143,9 +172,10 @@ Description: Live window glass for the NorviOS desktop
  Provides Blur my Shell v76 with a cached renderer for application windows.
  Updates outside a window's glass can reuse its backdrop. Custom materials
  continue to use their selected effects. A matched Ubuntu Wayland session
- can use private compositor libraries. They limit redraws to the damaged area
- and keep NVIDIA's driver from holding a copy of large textures in RAM. Ubuntu
- retains ownership of its system compositor and can update it independently.
+ can use private compositor libraries. They limit redraws to the damaged area,
+ look up style rules without trying each one, and keep NVIDIA's driver from
+ holding a copy of large textures in RAM. Ubuntu retains ownership of its
+ system compositor and can update it independently.
 
 Package: gnome-shell-extension-norvi-notifications
 Architecture: all

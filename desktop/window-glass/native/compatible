@@ -17,7 +17,8 @@ PACKAGES = {'libmutter-18-0:amd64': MUTTER, 'gir1.2-mutter-18:amd64': MUTTER,
             'gnome-shell': SHELL_VERSION, 'gnome-shell-common': SHELL_VERSION}
 UBUNTU_MANIFEST = '7280ee7f48608ce46044cce4b59e2aa654006b0a99ea32d867598aefcf884b6a'
 PAYLOAD_PATHS = {str(PRIVATE / name) for name in ('loader-audit.so', 'libmutter-18.so.0',
-                                                  'libmutter-clutter-18.so.0', 'libmutter-cogl-18.so.0')}
+                                                  'libmutter-clutter-18.so.0', 'libmutter-cogl-18.so.0',
+                                                  'libst-18.so')}
 
 
 def matches(manifest, *, checksum=None, paths=None):
