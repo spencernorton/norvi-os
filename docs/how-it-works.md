@@ -182,6 +182,20 @@ before the first install, and nothing more:
 `desktop/test-blacklist-merge.sh` and `desktop/test-uninstall-restore.sh` pin
 those rules against a stubbed `gsettings` and a scratch directory.
 
+## Moving between the sheets at the right end of the bar
+
+GNOME fades one panel menu out while it fades the next one in, which leaves
+both see-through half way. For the menus in `trailing-items`, Quick Access
+keeps the open sheet on screen while the next one is laid out unseen. They
+trade places in one frame at the same size. The new sheet then takes its own
+size over 200 ms while the old contents dissolve. Other panel menus keep
+GNOME's own transition.
+
+The clock's menu is not touched beyond its size and opacity during that time.
+Extensions that replace a menu's `open` or `close` keep working, and turning
+Quick Access off restores GNOME's behaviour. With animations turned off the
+sheets swap at once.
+
 ## Quick Access audio levels
 
 The optional Quick Access extension draws a lighter segment over the filled
@@ -190,8 +204,8 @@ including amplified volume and right-to-left layouts. It never sets volume
 or moves a handle. The microphone privacy cue follows application use
 independently of signal level.
 
-While the menu is open and animations are enabled, the Shell mixer can
-start one short-lived Python helper for both tracks. It asks the PulseAudio
+Once the menu has been open for 300 ms with animations enabled, the Shell
+mixer can start one short-lived Python helper for both tracks. It asks the PulseAudio
 server for mono peaks at 12 Hz using the same level-meter protocol as Sound
 settings. Only changed pairs of numbers go to Shell. No audio is stored.
 Both tracks share a display clock to ease between readings. The highlights

@@ -17,7 +17,8 @@ MODULES = ('components/applications/index.js', 'components/applications/glass_da
            'components/applications/glass_policy.js', 'components/applications/native_glass.js',
            'components/overview.js', 'components/popup/index.js',
            'components/popup/surface/blur_surface.js', 'components/popup/surface/signals.js',
-           'components/popup/surface/transitions.js', 'preferences/legacy_blur_notice.js')
+           'components/popup/surface/transitions.js', 'preferences/legacy_blur_notice.js',
+           'render/shader/texture_region.js')
 
 
 def install(stage):

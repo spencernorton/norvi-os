@@ -18,6 +18,8 @@ import {PopupAnimation} from 'resource:///org/gnome/shell/ui/boxpointer.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {getMixerControl} from 'resource:///org/gnome/shell/ui/status/volume.js';
 
+import {Sheets} from './sheets.js';
+
 // Inset of the column the Norvi clock panel opens in, so the two sheets share
 // a place. The width (392 px) is set in the stylesheet: resizing the menu box
 // while it opens makes Quick Settings lay out its submenu layer once with an
@@ -39,6 +41,9 @@ const SOUND_KEYS = new Set([
     'device-names',
 ]);
 const MAX_IGNORED_STREAMS = 512;
+// Start the level meter's helper once the sheet has stopped moving, so it never
+// costs a frame on the way in and moving on to the next sheet starts nothing.
+const METER_DELAY_MS = 300;
 
 // Quick Settings item visibility is owned by each item's own logic (brightness,
 // for example, rebuilds its menu only while visible), so items outside the
@@ -283,6 +288,13 @@ export default class NorviQuickAccess extends Extension {
         this._bell = null;
         this._setupDone = true;
 
+        // The sheets open in the clock panel's column instead of under their
+        // buttons.
+        this._anchor = new St.Widget({width: 1, height: 1, reactive: false});
+        Main.uiGroup.add_child(this._anchor);
+        this._sheets = Main.panel.menuManager ? new Sheets(Main.panel.menuManager) : null;
+        this._neighbours = new Set();
+
         this._buildButton();
         this._placeTrailing();
         // A removal can take the clock away from the right end (see _syncBell).
@@ -383,20 +395,26 @@ export default class NorviQuickAccess extends Extension {
         this._motion = St.Settings.get();
         this._motion.connectObject('notify::enable-animations', () => this._syncActivity(), this);
 
-        // Open in the clock panel's column instead of under the button.
-        this._anchor = new St.Widget({width: 1, height: 1, reactive: false});
-        Main.uiGroup.add_child(this._anchor);
         this._menu.connectObject('open-state-changed', (_menu, open) => {
+            this._cancelMeterDelay();
             if (open) {
+                this._meterDelayId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, METER_DELAY_MS, () => {
+                    this._meterDelayId = 0;
+                    this._syncActivity();
+                    return GLib.SOURCE_REMOVE;
+                });
                 this._flushPark();
                 this._flushSync();
-                this._place();
+                this._place(this._menu);
+            } else {
+                this._stopActivity();
             }
-            this._syncActivity();
         }, this);
         global.display.connectObject('workareas-changed', () => {
-            if (this._menu.isOpen)
-                this._place();
+            for (const menu of [this._menu, ...this._neighbours]) {
+                if (menu.isOpen)
+                    this._place(menu);
+            }
         }, this);
     }
 
@@ -559,6 +577,8 @@ export default class NorviQuickAccess extends Extension {
     // No polling or idle animation. Gvc only supplies running state
     // for sinks. The helper verifies the source and pause state of each client.
     _syncActivity() {
+        if (this._meterDelayId)
+            return;
         if (!this._menu.isOpen || !this._motion.enable_animations) {
             this._stopActivity();
             return;
@@ -674,6 +694,12 @@ export default class NorviQuickAccess extends Extension {
         }
     }
 
+    _cancelMeterDelay() {
+        if (this._meterDelayId)
+            GLib.Source.remove(this._meterDelayId);
+        this._meterDelayId = 0;
+    }
+
     _stopActivity() {
         this._activityKey = null;
         this._releaseMeter();
@@ -696,11 +722,43 @@ export default class NorviQuickAccess extends Extension {
             }
         }
         this._syncBell(group);
+        this._syncSheets();
         const tail = children.slice(children.length - group.length);
         if (group.every((actor, i) => tail[i] === actor))
             return;
         for (const actor of group)
             box.set_child_above_sibling(actor, null);
+    }
+
+    // Everything in the group opens in one corner and hands over to its
+    // neighbours as one sheet. An indicator can replace its menu at any time.
+    _syncSheets() {
+        const {dateMenu} = Main.panel.statusArea;
+        const buttons = this._trailingKeys.map(key => Main.panel.statusArea[key])
+            .filter(button => button?.menu?._boxPointer && button.container?.get_parent() === Main.panel._rightBox);
+        const menus = buttons.includes(this._qs) ? buttons.map(button => button.menu) : [];
+        this._sheets?.setMenus(menus);
+        // The clock panel places itself.
+        const neighbours = menus.filter(menu => menu !== this._qs.menu && menu !== dateMenu?.menu);
+        for (const menu of [...this._neighbours].filter(known => !neighbours.includes(known)))
+            this._dropNeighbour(menu);
+        for (const menu of neighbours.filter(known => !this._neighbours.has(known))) {
+            this._neighbours.add(menu);
+            menu._boxPointer.add_style_class_name('norvi-qa-neighbour');
+            menu.connectObject(
+                'open-state-changed', (_menu, open) => {
+                    if (open)
+                        this._place(menu);
+                },
+                'destroy', () => this._neighbours?.delete(menu), this);
+        }
+    }
+
+    // GNOME puts a menu back under its button each time it opens.
+    _dropNeighbour(menu) {
+        this._neighbours.delete(menu);
+        menu.disconnectObject(this);
+        menu._boxPointer.remove_style_class_name('norvi-qa-neighbour');
     }
 
     // GNOME draws an unseen-notification bell inside the clock, with an
@@ -1107,7 +1165,7 @@ export default class NorviQuickAccess extends Extension {
             customName(this._names, this._nameKeys, stream.get_description()) ?? stream.get_description() ?? '';
     }
 
-    _place() {
+    _place(menu) {
         const layout = Main.layoutManager;
         const index = layout.findIndexForActor(this._qs);
         const area = layout.getWorkAreaForMonitor(index >= 0 ? index : layout.primaryIndex);
@@ -1116,8 +1174,8 @@ export default class NorviQuickAccess extends Extension {
         const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
         const inset = Math.round(INSET * scale);
         this._anchor.set_position(area.x + area.width - inset - 1, area.y + inset - 1);
-        this._menu._boxPointer.setPosition(this._anchor,
-            this._menu._boxPointer.text_direction === Clutter.TextDirection.RTL ? 0 : 1);
+        menu._boxPointer.setPosition(this._anchor,
+            menu._boxPointer.text_direction === Clutter.TextDirection.RTL ? 0 : 1);
     }
 
     // -------------------------------------------------------------- teardown
@@ -1142,9 +1200,16 @@ export default class NorviQuickAccess extends Extension {
             return;
         this._setupDone = false;
 
+        this._cancelMeterDelay();
         this._stopActivity();
         this._motion?.disconnectObject(this);
         this._motion = null;
+        this._sheets?.destroy();
+        this._sheets = null;
+        for (const menu of [...this._neighbours]) {
+            menu.close(PopupAnimation.NONE);
+            this._dropNeighbour(menu);
+        }
         this._menu.close(PopupAnimation.NONE);
         Main.panel._rightBox.disconnectObject(this);
         global.display.disconnectObject(this);
@@ -1231,6 +1296,7 @@ export default class NorviQuickAccess extends Extension {
         this._sliderSyncs = null;
         this._pendingSync = null;
         this._ignoredStreamIds = null;
+        this._neighbours = null;
         this._known = null;
         this._nameKeys = null;
         this._menu = this._grid = this._placeholder = null;

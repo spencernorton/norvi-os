@@ -217,6 +217,9 @@ gsettings set org.gnome.shell.extensions.norvi-quick-access hidden-devices "['Di
 To keep another top-bar item, such as the weather, in the group at the right
 end, put its status area name, usually its extension UUID, ahead of
 `quickSettings` in `trailing-items`.
+Its menu then opens in the clock panel's column, and moving the pointer along
+the group turns one sheet into the next. A pointer that only passes over a
+button does not open it.
 
 Application tray icons use the same spacing as the rest of the clock group
 when AppIndicator's compact mode is off.
