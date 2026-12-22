@@ -90,10 +90,10 @@ with (state / 'shell.log').open('w') as log:
         assert b'norvi-window-glass' not in (own / 'environ').read_bytes()
         assert b'NORVI_WINDOW_GLASS_LAUNCH_PID' not in (own / 'environ').read_bytes()
         if sys.argv[2] == 'base':
-            dropped = lambda: any(os.readlink(fd) == '/opt/test/run-linux.py' for fd in (own / 'fd').iterdir())
-            assert dropped()
+            still_open = lambda: '/opt/test/run-linux.py' in map(os.path.realpath, (own / 'fd').iterdir())
+            assert still_open()
             end = time.monotonic() + 15
-            while dropped():
+            while still_open():
                 assert time.monotonic() < end, 'The garbage collector did not close the file.'
                 time.sleep(.1)
     finally:

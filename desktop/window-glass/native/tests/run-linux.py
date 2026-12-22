@@ -34,7 +34,7 @@ with tempfile.TemporaryDirectory() as temp:
         subprocess.run(['dpkg-deb', '-x', binary, stock], check=True)
         record = subprocess.check_output(['dpkg-deb', '-f', binary], text=True)
         records.append('Status: install ok installed\n' + record.rstrip() + '\n')
-    for name in ('gnome-shell', 'gnome-shell-common'):
+    for name in ('gnome-shell', 'gnome-shell-common', 'libgjs0'):
         records.append(subprocess.check_output(['dpkg-query', '-s', name], text=True).rstrip() + '\n')
     status = scratch / 'status'
     original = '\n'.join(records)

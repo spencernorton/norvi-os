@@ -43,6 +43,8 @@ GNOME Shell styles its widgets with CSS. For each widget it tries every selector
 
 GNOME Shell runs its JavaScript in GJS. Whenever something outside JavaScript lets go of an object, GJS arms a full garbage collection for ten seconds later. The clock, device updates and extensions do that all the time, so the Shell collects every ten seconds and nothing moves for 20 to 50 ms. `gjs-gc-slices.patch` runs the same collection in slices of about 2 ms and leaves time to draw between them. It uses the incremental collector of the JavaScript engine, which GJS already turns on. Other GJS programs keep Ubuntu's library.
 
+The Shell's main loop now runs between the step that finds the dead objects and the steps that free them, and signals can still call the handlers of a disposed object in that time. The patch therefore disconnects such handlers in the first step. `tests/gc-closures.js` checks this.
+
 ## Frames
 
 Mutter registers a kernel framebuffer for every frame it draws and closes it again when the next frame is on screen. Both calls run on the Shell's main thread. In NVIDIA's driver they wait for a lock that all GPU programs on the computer share, so starting a game or closing a video could stop the desktop for a tenth of a second. A monitor's frames rotate through about three buffers. `swapchain-framebuffers.patch` registers each buffer once and closes its framebuffer when the buffer is freed. It acts on every graphics driver. Fullscreen windows that Mutter shows directly, without drawing them itself, still register their own buffers.
@@ -57,6 +59,8 @@ On an amd64 Ubuntu host with matching GNOME Shell, bubblewrap, dbus-daemon and M
 dpkg-deb -x "$GLASS_DEB" "$STAGE"
 python3 -I desktop/window-glass/native/tests/run-linux.py "$STAGE" \
     "$UBUNTU_MUTTER_DEB" "$UBUNTU_GIR_DEB"
+LD_LIBRARY_PATH="$STAGE/usr/lib/x86_64-linux-gnu/norvi-window-glass" \
+    gjs -m desktop/window-glass/native/tests/gc-closures.js
 ```
 
 Each case starts GNOME Shell with a virtual monitor, a private Wayland session and a new home. An extension queries both GObject signals, compares the style of two widgets with fixed values, drops an open file that the collector has to close, and launches a child that opens Mutter. The fixture checks the shell executable, mapped objects and child environment. The fallback cases cover a simulated newer Ubuntu revision, user opt-out, an earlier crash, a modified stock library, missing files, an empty manifest, another OS release, a changed Ubuntu unit and a new vendor-provided Ubuntu instance service.

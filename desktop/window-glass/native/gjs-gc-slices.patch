@@ -3,7 +3,63 @@ Description: Collect garbage in short slices
  garbage collection ten seconds later. In a running GNOME Shell that is always
  armed, and each collection stops the desktop for several frames. Run the same
  collection with SpiderMonkey's incremental collector, a little at a time.
+ .
+ The main loop now runs between finding the dead objects and finalizing them.
+ So the first pass already drops what C code could still use to reach them: the
+ callbacks of disposed objects and references queued by other threads.
 Forwarded: no
+diff --git a/gi/closure.h b/gi/closure.h
+index 231df5d..768a37c 100644
+--- a/gi/closure.h
++++ b/gi/closure.h
+@@ -102,6 +102,11 @@ class Closure : public GClosure {
+             m_callable.trace(tracer, "signal connection");
+     }
+ 
++    // Only for closures that are not rooted; returns true if the callable died
++    bool update_after_gc(JSTracer* trc) {
++        return m_callable && m_callable.update_after_gc(trc);
++    }
++
+  private:
+     void unset_context();
+ 
+diff --git a/gi/object.cpp b/gi/object.cpp
+index c9c2cb1..d3252f2 100644
+--- a/gi/object.cpp
++++ b/gi/object.cpp
+@@ -2471,21 +2471,20 @@ void ObjectInstance::update_heap_wrapper_weak_pointers(JSTracer* trc,
+ }
+ 
+ bool ObjectInstance::weak_pointer_was_finalized(JSTracer* trc) {
+-    if (has_wrapper() && !wrapper_is_rooted()) {
+-        bool toggle_down_queued, toggle_up_queued;
+-
+-        auto toggle_queue = ToggleQueue::get_default();
+-        std::tie(toggle_down_queued, toggle_up_queued) =
+-            toggle_queue->is_queued(this);
+-
+-        if (!toggle_down_queued && toggle_up_queued)
+-            return false;
++    // A disposed object has given up its wrapper, but C code can still call its
++    // closures until the wrapper is finalized, which may be some slices later.
++    if (!has_wrapper() &&
++        std::any_of(m_closures.begin(), m_closures.end(), [trc](GClosure* c) {
++            return Gjs::Closure::for_gclosure(c)->update_after_gc(trc);
++        }))
++        invalidate_closures();
+ 
++    if (has_wrapper() && !wrapper_is_rooted()) {
++        // Too late for a queued toggle-up if the wrapper was not marked
+         if (!update_after_gc(trc))
+             return false;
+ 
+-        if (toggle_down_queued)
+-            toggle_queue->cancel(this);
++        ToggleQueue::get_default()->cancel(this);
+ 
+         /* Ouch, the JS object is dead already. Disassociate the GObject and
+          * hope the GObject dies too. (Remove it from the weak pointer list
 diff --git a/gjs/context-private.h b/gjs/context-private.h
 index b46b4a6..a36001d 100644
 --- a/gjs/context-private.h
