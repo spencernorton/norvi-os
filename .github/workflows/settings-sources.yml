@@ -38,6 +38,7 @@ jobs:
               NORVI_OBSERVER_TEST_DIR=/opt python3 -IB -m unittest discover -s desktop/sources/gnome-control-center/tests
               ;;
             desktop-icons) apt-get build-dep -y --no-install-recommends gnome-shell-ubuntu-extensions ;;
+            icon-manager) apt-get install -y --no-install-recommends python3-pil python3-gi librsvg2-bin gir1.2-gdkpixbuf-2.0 ;;
           esac
       - name: Build from distributable source
         shell: bash
@@ -53,7 +54,21 @@ jobs:
           fi
           dpkg-source --no-check -x /tmp/producer/*.dsc /tmp/rebuild
           cd /tmp/rebuild
+          if [ "$COMPONENT" = icon-manager ]; then
+            python3 -B -m unittest discover -s tests
+          fi
           dpkg-buildpackage -us -uc -b
+      - name: Check the Icons service and its corresponding source
+        if: matrix.package == 'icon-manager'
+        shell: bash
+        run: desktop/sources/icon-manager/candidate.sh /tmp/producer /tmp /tmp/icon-service
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.package == 'icon-manager'
+        with:
+          name: native-icon-manager-candidate
+          path: /tmp/icon-service/
+          if-no-files-found: error
+          retention-days: 14
       - name: Check the Settings packages and corresponding source
         if: matrix.package == 'gnome-control-center'
         shell: bash

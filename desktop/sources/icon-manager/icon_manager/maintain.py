@@ -42,7 +42,9 @@ from .entries import (
 from .launcher_policies import LauncherPolicyError
 from .overrides import (
     ExternallyEditedShadowError,
+    MutationPrecondition,
     OverrideManager,
+    PreconditionError,
     ReconciliationStatus,
     sha256_file,
 )
@@ -381,7 +383,24 @@ def _follow_upstream_icons(
             followed.append({**entry, "planned": True})
             continue
         try:
-            result = manager.reset_override(item.desktop_id)
+            # The image probe runs outside the transaction. Only retire the
+            # exact override and launcher that the probe was evaluating.
+            state = sha256_file(manager.store.state_file)
+            if manager.store.load().records.get(item.desktop_id) != record:
+                raise PreconditionError("the custom icon changed during maintenance")
+            result = manager.reset_override(
+                item.desktop_id,
+                precondition=MutationPrecondition(state, record.applied_desktop_sha256),
+            )
+        except PreconditionError:
+            needs_review.append(
+                {
+                    **entry,
+                    "code": "icon_upstream_changed",
+                    "message": "The launcher or icon changed. Review it in Settings > Icons.",
+                }
+            )
+            continue
         except (
             FileNotFoundError,
             LauncherPolicyError,

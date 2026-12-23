@@ -15,6 +15,8 @@ Enable Ubuntu source repositories and install the build dependencies in a dispos
 
 Each source script verifies the SHA-256 digests of the Ubuntu input files and produces a Debian .dsc and its accompanying archives. Use a new output directory for each build. Retaining the download cache allows the builds to run offline. The original Ubuntu package names, changelogs, distribution patches and copyright files stay with the generated source.
 
+The Settings build publishes a separate `native-icon-manager-candidate` artifact for the Icons service. It includes the package, the Debian source descriptor and native source archive together in `source.tar.gz`, and a checksum manifest. Extract the source bundle and use `dpkg-source -x icon-manager_2.0.0.dsc` to rebuild it. Installing the package makes its session service available on demand and enables background maintenance for customized icons. Maintenance can repair launchers and restore an application's icon when it ships new artwork.
+
 ## AI Access
 
 In a desktop built with this Settings pair, open **Settings → AI Access** below Apps or run `gnome-control-center ai-access`. It works without an account, a hosted model, a background agent or a separate test environment.
