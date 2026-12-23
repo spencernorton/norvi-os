@@ -5,7 +5,7 @@ Maintainer: NorviTech <apt@globalentry.systems>
 Build-Depends: debhelper-compat (= 13),
                dh-python,
                python3
-Standards-Version: 4.7.0
+Standards-Version: 4.7.2
 Homepage: https://norvitech.com/norvi-os/
 Rules-Requires-Root: no
 
@@ -19,7 +19,8 @@ Depends: ${misc:Depends},
          librsvg2-bin,
          python3-gi,
          python3-pil
-Recommends: desktop-file-utils,
+Recommends: norvi-archive-keyring,
+            desktop-file-utils,
             libnotify-bin
 Description: custom application icons for the GNOME Settings Icons panel
  Icon Manager safely replaces and repairs application icons, including

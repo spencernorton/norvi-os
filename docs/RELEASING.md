@@ -37,7 +37,11 @@ under `## Unreleased` in the changelog until preparing a release.
 
 The **Build desktop Settings sources** workflow retains a `native-settings-candidate` artifact for 14 days. It contains the amd64 program, the matching architecture-independent data package, their Debian sources in `source.tar.gz` and `SHA256SUMS.txt`. This separate candidate does not ship with a desktop tag.
 
-Use the artifact from the reviewed commit on `main`. Check its workflow conclusion, commit and checksums before testing. The checksums identify the files within that build. Archive signing is a separate distribution step.
+The same workflow retains `native-icon-manager-candidate` for 14 days. Extract it in a separate directory and check its own manifest. Its `source.tar.gz` contains a native Debian source archive and descriptor at the top level. Use `dpkg-source -x icon-manager_*.dsc rebuilt` for that package.
+
+Use artifacts from reviewed commits on `main`. Check the workflow conclusion, commit and checksums for each before testing. The checksums identify the files within that build. Archive signing is a separate distribution step.
+
+Rebuild the Settings pair with these commands.
 
 ```sh
 sha256sum --check SHA256SUMS.txt
