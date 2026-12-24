@@ -1,3 +1,10 @@
+gnome-control-center (1:50.3-0ubuntu0.3+norvi0.20.0.1) resolute; urgency=medium
+
+  * Bring back the Online Accounts and Sharing panels, which 0.20 removed
+    from the panel list.
+
+ -- NorviTechGH <12041021+NorviTechGH@users.noreply.github.com>  Thu, 24 Dec 2026 22:38:00 +0000
+
 gnome-control-center (1:50.3-0ubuntu0.3+norvi0.20) resolute; urgency=medium
 
   * Rebase the desktop panels on the Ubuntu 50.3 update.
