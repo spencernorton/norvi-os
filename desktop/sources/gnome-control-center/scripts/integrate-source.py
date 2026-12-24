@@ -3,6 +3,7 @@
 import argparse
 import json
 from pathlib import Path
+import re
 import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -12,6 +13,14 @@ def replace_once(text, anchor, replacement, path):
     if text.count(anchor) != 1:
         raise SystemExit(f'Expected one integration anchor in {path}: {anchor!r}')
     return text.replace(anchor, replacement, 1)
+
+
+def keep_panels(path, text, pattern):
+    """This package replaces Ubuntu's Settings, so it may add panels but never drop one."""
+    missing = set(re.findall(pattern, path.read_text(), re.M)) - set(re.findall(pattern, text, re.M))
+    if missing:
+        raise SystemExit(f"{path} would lose Ubuntu's panels: {', '.join(sorted(missing))}")
+    return text
 
 
 def appearance_edits(source):
@@ -239,16 +248,13 @@ cc_application_startup (GApplication *application)'''
     anchor = '  PANEL_TYPE("applications",     cc_applications_panel_get_type,         NULL),'
     text = replace_once(text, anchor, anchor + '\n'
                         '  PANEL_TYPE("ai-access",        cc_ai_access_panel_get_type,            NULL),', path)
-    # Sharing and Online Accounts are unregistered entirely.
-    text = replace_once(text, '  PANEL_TYPE("online-accounts",  cc_online_accounts_panel_get_type,      NULL),\n', '', path)
-    edits[path] = replace_once(text, '  PANEL_TYPE("sharing",          cc_sharing_panel_get_type,              cc_sharing_panel_static_init_func),\n', '', path)
+    edits[path] = keep_panels(path, text, r'PANEL_TYPE\("([^"]+)"')
     path = source / 'shell/cc-panel-list.c'
     text = replace_once(path.read_text(), '  "background",',
                               '  "background",\n  "icons",\n  "lock-screen",', path)
     text = replace_once(text, '  "applications",\n  "notifications",',
                         '  "applications",\n  "ai-access",\n  "notifications",', path)
-    text = replace_once(text, '  "online-accounts",\n', '', path)
-    edits[path] = replace_once(text, '  "sharing",\n', '', path)
+    edits[path] = keep_panels(path, text, r'^  "([^"]+)",$')
     path = source / 'po/POTFILES.in'
     translatable = sorted(p for p in native.rglob('*') if p.is_file() and (
         p.suffix in {'.c', '.blp'} or p.name.endswith('.desktop.in')))
