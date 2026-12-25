@@ -4,6 +4,8 @@ All notable changes to NorviOS are documented here.
 
 ## Unreleased
 
+- Let the clean VM acceptance run on a busy host. Its desktop checks start once Ubuntu's desktop icons are up and wait up to a minute for the result instead of a fixed half second. GNOME's helper for questions about extensions no longer quits between two questions. A desktop that never gets there still fails.
+
 - Bring back Online Accounts and Sharing in the native Settings package. Version 0.20 left both out. The build now stops if it would drop any of Ubuntu's panels.
 
 - Build Icon Manager 2.0.0 for the native Icons panel in Settings. When an application ships new artwork during a launcher edit, the custom icon stays in place for review.

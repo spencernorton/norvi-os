@@ -11,13 +11,15 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageList from 'resource:///org/gnome/shell/ui/messageList.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
-import {hasVisibleSurface, waitForVisibleSurface} from './visible-surface.js';
+import {hasVisibleSurface, until as untilWithin} from './visible-surface.js';
 
 const wait = ms => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
     resolve();
     return GLib.SOURCE_REMOVE;
 }));
 const check = (condition, message) => { if (!condition) throw new Error(message); };
+const until = (condition, describe) =>
+    untilWithin(condition, describe, {now: () => GLib.get_monotonic_time(), wait});
 
 const TestPlayer = GObject.registerClass({Signals: {changed: {}}},
 class ClockPanelTestPlayer extends GObject.Object {
@@ -52,17 +54,12 @@ async function checkMedia(media) {
             player.emit('changed');
             // Check the painted content, not just the decoded texture. Shell
             // can decode a portrait correctly and still stretch it to a square.
-            const deadline = GLib.get_monotonic_time() + 5000000;
-            while (true) {
-                await wait(50);
+            await until(() => {
                 const image = card._icon.get_first_child();
                 const box = image?.mapped && image.content && image.has_allocation() && image.get_content_box();
-                if (box && image.get_paint_opacity() > 0 && box.get_height() > 0 &&
-                    Math.abs(box.get_width() / box.get_height() - width / height) < 0.03)
-                    break;
-                check(GLib.get_monotonic_time() < deadline,
-                    `Clock panel did not display ${width}×${height} artwork in proportion`);
-            }
+                return box && image.get_paint_opacity() > 0 && box.get_height() > 0 &&
+                    Math.abs(box.get_width() / box.get_height() - width / height) < 0.03;
+            }, () => `Clock panel did not display ${width}×${height} artwork in proportion`);
         }
         const [, titleY] = card.titleLabel.get_transformed_position();
         const [, controlsY] = card._mediaControls.get_transformed_position();
@@ -81,7 +78,8 @@ async function checkClockPanel() {
     if (!GLib.file_test(location, GLib.FileTest.IS_DIR))
         return; // Older archive releases do not provide a clock panel.
     const extension = Main.extensionManager.lookup(uuid);
-    check(extension?.state === 1 && extension.path === location, 'Packaged clock panel failed to load');
+    await until(() => extension?.state === 1 && extension.path === location,
+        () => 'Packaged clock panel failed to load');
     const button = Main.panel.statusArea.dateMenu;
     const panel = extension.stateObj._clockPanel;
     const seat = global.stage.context.get_backend().get_default_seat();
@@ -92,18 +90,23 @@ async function checkClockPanel() {
     move(monitor.x + 204, monitor.y + 204);
     await wait(180);
     Main.overview.hide();
-    const deadline = GLib.get_monotonic_time() + 5000000;
-    while (Main.overview.visible || Main.actionMode !== Shell.ActionMode.NORMAL) {
-        check(GLib.get_monotonic_time() < deadline,
-            `Desktop did not become interactive: mode=${Main.actionMode} overview=${Main.overview.visible}`);
-        await wait(75);
-    }
+    await until(() => !Main.overview.visible && Main.actionMode === Shell.ActionMode.NORMAL,
+        () => `Desktop did not become interactive: mode=${Main.actionMode} overview=${Main.overview.visible}`);
+    // Ubuntu's desktop icons are a program of their own. When its window appears, their
+    // extension activates a window as soon as the Shell is idle, and that closes the clock.
+    await until(() => global.display.list_all_windows().some(window =>
+        window.get_window_type() === Meta.WindowType.DESKTOP), () => 'The desktop icons did not appear');
+    await new Promise(resolve => GLib.idle_add(GLib.PRIORITY_LOW + 1, () => {
+        resolve();
+        return GLib.SOURCE_REMOVE;
+    }));
     move(monitor.x + monitor.width - 1, monitor.y + 1);
     await wait(750);
-    const [px, py] = global.get_pointer();
-    const picked = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, px, py);
-    check(button.menu.isOpen && panel._panel.mapped,
-        `The upper-right corner did not open: position=${px},${py} target=${picked?.name} mode=${Main.actionMode} overview=${Main.overview.visible} fullscreen=${monitor.inFullscreen} hover=${panel._corners.some(c => c.hover)}`);
+    await until(() => button.menu.isOpen && panel._panel.mapped, () => {
+        const [px, py] = global.get_pointer();
+        const picked = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, px, py);
+        return `The upper-right corner did not open: position=${px},${py} target=${picked?.name} mode=${Main.actionMode} overview=${Main.overview.visible} fullscreen=${monitor.inFullscreen} hover=${panel._corners.some(c => c.hover)}`;
+    });
     button.menu.close();
     await wait(180);
     const [x, y] = button.get_transformed_position();
@@ -114,8 +117,8 @@ async function checkClockPanel() {
     await wait(50);
     pointer.notify_button(GLib.get_monotonic_time(), 1, Clutter.ButtonState.RELEASED);
     await wait(250);
-    check(button.menu.isOpen && button._calendar.mapped && panel._list.mapped,
-        'The clock did not open the calendar and notification tray');
+    await until(() => button.menu.isOpen && button._calendar.mapped && panel._list.mapped,
+        () => 'The clock did not open the calendar and notification tray');
     await checkMedia(panel._media);
     button.menu.close();
     move(monitor.x + 200, monitor.y + 200);
@@ -144,14 +147,15 @@ async function checkQuickAccess() {
     await wait(500);
     // The menu actor sits at the stage origin; its box pointer carries the sheet.
     const sheet = qs.menu._boxPointer;
-    const x = qs.menu.actor.x + sheet.x;
-    const y = qs.menu.actor.y + sheet.y;
+    const place = () => [qs.menu.actor.x + sheet.x, qs.menu.actor.y + sheet.y, sheet.width];
     const area = Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.findIndexForActor(qs));
     const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
     const right = area.x + area.width - 8 * scale;
-    check(Math.abs(x + sheet.width - right) <= 2 && Math.abs(y - (area.y + 8 * scale)) <= 2 &&
-        Math.abs(sheet.width - 392 * scale) <= 2,
-        `Quick Access did not open in the clock panel column: ${x},${y} ${sheet.width}`);
+    await until(() => {
+        const [x, y, width] = place();
+        return Math.abs(x + width - right) <= 2 && Math.abs(y - (area.y + 8 * scale)) <= 2 &&
+            Math.abs(width - 392 * scale) <= 2;
+    }, () => `Quick Access did not open in the clock panel column: ${place()}`);
     // Items outside Quick Access keep their own visibility but are not on screen.
     check(!qs._system?.quickSettingsItems?.[0]?.mapped, 'The system row is still shown');
     qs.menu.close();
@@ -178,7 +182,8 @@ async function checkSteadyClock() {
         right.insert_child_below(clock.container, qs.container);
     }
     await wait(300);
-    check(right.get_last_child() === clock.container, 'Quick Access did not keep the clock at the right end');
+    await until(() => right.get_last_child() === clock.container && right.has_allocation(),
+        () => 'Quick Access did not keep the clock at the right end');
     const measure = () => [qs.container.get_transformed_position()[0], clock.container.width];
     const before = measure();
     const source = new MessageTray.Source({title: 'Acceptance', iconName: 'dialog-information-symbolic'});
@@ -189,18 +194,19 @@ async function checkSteadyClock() {
     });
     source.addNotification(notification);
     await wait(300);
+    await until(() => clock._indicator.visible && right.has_allocation(),
+        () => 'The clock did not notice an unseen notification');
     const after = measure();
-    check(clock._indicator.visible && !clock._indicator.mapped &&
-        before.every((value, i) => Math.abs(value - after[i]) < 0.5),
+    check(!clock._indicator.mapped && before.every((value, i) => Math.abs(value - after[i]) < 0.5),
         `An unseen notification moved the right end of the top bar: ${before} -> ${after}`);
     notification.destroy();
     if (home !== right) {
         right.remove_child(clock.container);
         home.insert_child_at_index(clock.container, homeIndex);
         await wait(300);
-        check(content.get_children().length === parts.length &&
+        await until(() => content.get_children().length === parts.length &&
             parts.every((part, i) => content.get_child_at_index(i) === part),
-            'The clock did not get its notification bell back');
+            () => 'The clock did not get its notification bell back');
     }
     console.log('NORVI-SESSION quick access kept the right end still while a notification was unseen');
 }
@@ -265,12 +271,8 @@ export default class Acceptance extends Extension {
             'xnote-placement@spencercnorton.github.io',
         ];
         const expected = [...uuids, 'blur-my-shell@aunetx'];
-        const deadline = GLib.get_monotonic_time() + 60000000;
-        while (!expected.every(uuid => Main.extensionManager.lookup(uuid)?.state === 1)) {
-            check(GLib.get_monotonic_time() < deadline,
-                `Extensions did not become active: ${expected.map(uuid => `${uuid}=${Main.extensionManager.lookup(uuid)?.state}`).join(', ')}`);
-            await wait(250);
-        }
+        await until(() => expected.every(uuid => Main.extensionManager.lookup(uuid)?.state === 1),
+            () => `Extensions did not become active: ${expected.map(uuid => `${uuid}=${Main.extensionManager.lookup(uuid)?.state}`).join(', ')}`);
         for (const uuid of uuids) {
             const extension = Main.extensionManager.lookup(uuid);
             check(extension?.state === 1, `${uuid} failed to load: ${extension?.state} ${extension?.error}`);
@@ -340,13 +342,12 @@ export default class Acceptance extends Extension {
             }
             const app = Shell.AppSystem.get_default().lookup_app(id);
             check(app, `Installed application is not registered: ${id}`);
-            const until = await waitForVisibleSurface(app, id, {
-                now: () => GLib.get_monotonic_time(),
-                wait,
-                describe: () => global.get_window_actors().map(actor => ({
+            await until(() => hasVisibleSurface(app), () => {
+                const observed = global.get_window_actors().map(actor => ({
                     title: actor.meta_window.get_title(),
                     app: Shell.WindowTracker.get_default().get_window_app(actor.meta_window)?.get_id(),
-                })),
+                }));
+                return `No visible packaged application window: ${id}; observed ${JSON.stringify(observed)}`;
             });
             await wait(250);
             check(hasVisibleSurface(app), `Packaged application has no visible surface: ${id}`);
@@ -369,10 +370,7 @@ export default class Acceptance extends Extension {
                         files.close(null);
                     }
                 };
-                while (!persisted()) {
-                    check(GLib.get_monotonic_time() < until, 'XNote did not persist the synthetic document');
-                    await wait(250);
-                }
+                await until(persisted, () => 'XNote did not persist the synthetic document');
                 console.log('NORVI-SESSION XNote document persisted');
             }
             console.log(`NORVI-SESSION application: ${id}`);

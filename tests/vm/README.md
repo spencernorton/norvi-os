@@ -13,7 +13,8 @@ addresses. The socket/pipe transport retains responses after client half-close;
 its regressions use actual kernel sockets and guestfwd subprocess pipes. APT
 uses non-pipelined HTTPS and retries prerequisite payload downloads up to three
 times before installing them from its verified cache. The product installation
-and runtime assertions execute once. Unknown origins and direct host access are negative controls. The
+and runtime assertions execute once. A busy host can stop the guest for seconds, so a desktop
+check gets up to a minute to come true. Unknown origins and direct host access are negative controls. The
 guest uses real signed APT metadata; package policy, versions, checksums,
 GDM status, loaded extension paths, dconf/CSS comparisons and rollback results
 are retained. No SSH identity, guest disk or fixture private key is uploaded.

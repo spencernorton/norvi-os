@@ -15,6 +15,10 @@ ext="$XDG_DATA_HOME/gnome-shell/extensions"
 mkdir -p "$ext/acceptance@norvi.test"
 cp source/tests/vm/session-probe/* "$ext/acceptance@norvi.test/"
 gjs -m source/tests/vm/test_visible_surface.mjs
+# The installer runs gnome-extensions, which asks a GNOME helper. That helper quits
+# after two idle seconds and loses a question that arrives just then. This GNOME
+# switch keeps it running.
+export SHELL_DBUS_PERSIST=1
 timeout --foreground --kill-after=10s 320s dbus-run-session -- bash -euo pipefail <<'SESSION'
 case "${NORVI_GLASS_TEST_PROFILE:-baseline}" in
     upgrade)
