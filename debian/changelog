@@ -6,6 +6,8 @@ norvi-os (1.8.0) resolute; urgency=medium
     with Fast Blur in Settings. They now match Mutter 50.1-0ubuntu2.6 and
     GNOME Shell 50.1-0ubuntu1.5 and 1.6.
   * Leave the lock screen to Lock Screen Suite by default.
+  * Clock panel: let notifications expire after their time when the screen was
+    locked in between.
 
  -- NorviTech <apt@globalentry.systems>  Fri, 25 Dec 2026 18:00:00 +0000
 
