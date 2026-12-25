@@ -12,9 +12,10 @@ VENDOR = Path('/usr/lib/systemd/user')
 TEMPLATE = VENDOR / 'org.gnome.Shell@.service'
 INSTANCE = VENDOR / 'org.gnome.Shell@ubuntu.service'
 GENERATOR = '/usr/lib/systemd/user-generators/norvi-window-glass'
-BASE_SHA256 = '896f54a56af9905124eae7ea5d90ad36ef7a8808dd7196ec954db728108017d0'
-PACKAGES = {'gnome-shell': '50.1-0ubuntu1.5', 'gnome-shell-common': '50.1-0ubuntu1.5',
-            'libmutter-18-0:amd64': '50.1-0ubuntu2.5', 'gir1.2-mutter-18:amd64': '50.1-0ubuntu2.5'}
+MUTTER = '50.1-0ubuntu2.6'
+BASES = {'50.1-0ubuntu1.5': '7280ee7f48608ce46044cce4b59e2aa654006b0a99ea32d867598aefcf884b6a',
+         '50.1-0ubuntu1.6': '32c526b94beb47d8ce4531cc59a09f889926645c24e58b2cd8853f4f16d00a94'}
+PACKAGES = ('gnome-shell', 'gnome-shell-common', 'libmutter-18-0:amd64', 'gir1.2-mutter-18:amd64')
 
 
 def reference_build():
@@ -26,12 +27,15 @@ def reference_build():
     print('Ubuntu package versions', installed, flush=True)
     release = dict(line.split('=', 1) for line in Path('/etc/os-release').read_text().splitlines()
                    if '=' in line)
-    if (release.get('ID', '').strip('"'), release.get('VERSION_CODENAME', '').strip('"')) != ('ubuntu', 'resolute') or installed != PACKAGES:
+    if (release.get('ID', '').strip('"'), release.get('VERSION_CODENAME', '').strip('"')) != ('ubuntu', 'resolute'):
+        return False
+    shell = installed.get('gnome-shell')
+    if shell not in BASES or installed != dict(zip(PACKAGES, (shell, shell, MUTTER, MUTTER))):
         return False
     # This oracle checks clean Ubuntu files from the tagged source. It never
     # calls the installed selector or trusts the installed Norvi hash manifests.
-    manifest = (SOURCE / 'desktop/window-glass/native/ubuntu.sha256').read_bytes()
-    if hashlib.sha256(manifest).hexdigest() != BASE_SHA256:
+    manifest = (SOURCE / f'desktop/window-glass/native/ubuntu-{shell}.sha256').read_bytes()
+    if hashlib.sha256(manifest).hexdigest() != BASES[shell]:
         raise RuntimeError('Update the independent Ubuntu reference before testing a new base')
     for line in manifest.decode().splitlines():
         expected, name = line.split('  ', 1)
@@ -76,8 +80,8 @@ def start_command(reference):
 if __name__ == '__main__':
     os.environ['XDG_SESSION_TYPE'] = 'wayland'
     reference = reference_build()
-    opted_out = (Path(os.environ['XDG_CONFIG_HOME']) / 'norvi-window-glass/disable-native').exists()
-    os.environ['NORVI_GLASS_VM_SELECTION'] = 'native' if reference and not opted_out else 'stock'
+    enabled = (Path(os.environ['XDG_CONFIG_HOME']) / 'norvi-window-glass/enable-native').exists()
+    os.environ['NORVI_GLASS_VM_SELECTION'] = 'native' if reference and enabled else 'stock'
     argv = start_command(reference)
     prepare_user_extension()
     argv += ['--headless', '--wayland', '--virtual-monitor', '1280x800']

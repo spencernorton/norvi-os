@@ -39,6 +39,7 @@ def install(stage):
             pack.extractall(extension)
     for name in MODULES:
         shutil.copyfile(HERE / 'modules' / name, extension / name)
+    shutil.copyfile(HERE / 'norvi.gschema.override', extension / 'schemas/norvi.gschema.override')
     subprocess.run(['glib-compile-schemas', '--strict', str(extension / 'schemas')], check=True)
     for src, dst in {
         'prepare-extension': 'usr/libexec/norvi-window-glass/prepare-extension',

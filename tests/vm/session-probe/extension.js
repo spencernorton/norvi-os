@@ -280,7 +280,7 @@ export default class Acceptance extends Extension {
         const bms = Main.extensionManager.lookup('blur-my-shell@aunetx');
         check(bms?.state === 1, `Blur my Shell failed: ${bms?.state} ${bms?.error}`);
         const profile = GLib.getenv('NORVI_GLASS_TEST_PROFILE');
-        if (['upgrade', 'fresh', 'optout'].includes(profile)) {
+        if (['upgrade', 'fresh', 'optin'].includes(profile)) {
             const packaged = '/usr/share/gnome-shell/extensions/blur-my-shell@aunetx';
             const uri = Gio.File.new_for_path(packaged + '/components/applications/index.js').get_uri();
             const {ApplicationsBlur} = await import(uri);

@@ -93,16 +93,16 @@ jobs:
           python3 desktop/window-glass/tests/check-installed.py "$NORVI_GLASS_TEST_EXTENSION"
           node --experimental-vm-modules --test desktop/window-glass/tests/norvi-glass.test.mjs
           mkdir -p dist/deb
-          # Desktop releases after 1.5.0 reuse the published window glass. They do not supersede it.
-          if [ "$(dpkg-parsechangelog -S Version)" != 1.5.0 ]; then
-            cp /tmp/one/*_all.deb dist/deb/
-          else
-            cp /tmp/one/*.deb dist/deb/
-          fi
+          cp /tmp/one/*.deb dist/deb/
           (cd dist/deb && sha256sum -- *.deb > SHA256SUMS.txt)
       - name: Load the private libraries in a headless Shell
         run: |
-          if ! sha256sum --check --quiet desktop/window-glass/native/ubuntu.sha256; then
+          if ! sha256sum --check --quiet "desktop/window-glass/native/ubuntu-$(dpkg-query -W -f '${Version}' gnome-shell).sha256"; then
+            # Do not hold up unrelated changes, but never release libraries that no current Ubuntu loads.
+            if [ "$GITHUB_REF_TYPE" = tag ]; then
+              echo "::error::Ubuntu ships other versions than the private libraries support. Rebuild them before a release."
+              exit 1
+            fi
             echo "::warning::Ubuntu ships other versions than the private libraries support. They stay off there, so this test was skipped."
             exit 0
           fi
@@ -141,15 +141,7 @@ jobs:
       - name: Install, load, operate and roll back the candidate
         run: |
           (cd candidate && sha256sum --check SHA256SUMS.txt)
-          glass=(candidate/norvi-window-glass_*_amd64.deb)
-          if [ ! -f "${glass[0]}" ]; then
-            # Releases after 1.5.0 keep the published glass component and qualify its exact bytes.
-            test -n "$(find candidate -name 'norvi-os_*_all.deb' ! -name 'norvi-os_1.5.0_all.deb')"
-            glass=("$RUNNER_TEMP/glass.deb")
-            curl -fsSL --retry 3 https://github.com/spencernorton/norvi-os/releases/download/v1.5.0/norvi-window-glass_1.5.0_amd64.deb -o "${glass[0]}"
-            echo "ca909b0d8114d530075e8809ac416171f6da6d2705b668b15794b14170c748ab  ${glass[0]}" | sha256sum -c -
-          fi
-          python3 tests/vm/run.py --candidate candidate/norvi-os_*_all.deb --companion "${glass[0]}" \
+          python3 tests/vm/run.py --candidate candidate/norvi-os_*_all.deb --companion candidate/norvi-window-glass_*_amd64.deb \
             --clock-panel candidate/gnome-shell-extension-norvi-notifications_*_all.deb \
             --quick-access candidate/gnome-shell-extension-norvi-quick-access_*_all.deb --out vm-evidence
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

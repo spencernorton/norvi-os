@@ -3,8 +3,8 @@ Description: Keep the KMS framebuffer of each swapchain buffer
  is shown, both on the main thread. In NVIDIA's driver these calls take a lock
  that every GPU program on the computer shares, so the desktop stops when a
  call has to wait for one of them. A surface hands out the same few buffer
- objects in turn: register each one once and close its framebuffer when the
- buffer goes away.
+ objects in turn: on NVIDIA, register each one once and close its framebuffer
+ when the buffer goes away.
 Forwarded: no
 diff --git a/src/backends/native/meta-drm-buffer-gbm.c b/src/backends/native/meta-drm-buffer-gbm.c
 index b23d891..61b83b3 100644
@@ -16,7 +16,7 @@ index b23d891..61b83b3 100644
  
 +  /* A surface hands out the same few buffer objects in turn. Keep the
 +   * framebuffer of each one, instead of registering and closing one for every
-+   * frame. Drivers may wait for work of other clients in both calls.
++   * frame. NVIDIA's driver may wait for work of other clients in both calls.
 +   */
 +  if (buffer_gbm->surface && meta_gbm_bo_get_fb_id (bo))
 +    {
@@ -29,11 +29,15 @@ index b23d891..61b83b3 100644
    if (gbm_bo_get_handle_for_plane (bo, 0).s32 == -1)
      {
        /* Failed to fetch handle to plane, falling back to old method */
-@@ -207,6 +219,14 @@ meta_drm_buffer_gbm_ensure_fb_id (MetaDrmBuffer  *buffer,
+@@ -207,6 +219,18 @@ meta_drm_buffer_gbm_ensure_fb_id (MetaDrmBuffer  *buffer,
                                          &fb_args, error))
      return FALSE;
  
-+  if (buffer_gbm->surface)
++  /* Only NVIDIA's driver is known to wait in these calls, and only there has
++   * reuse been tried on real monitors.
++   */
++  if (buffer_gbm->surface &&
++      g_strcmp0 (gbm_device_get_backend_name (gbm_bo_get_device (bo)), "nvidia") == 0)
 +    {
 +      uint32_t fb_id = meta_drm_buffer_get_fb_id (buffer);
 +

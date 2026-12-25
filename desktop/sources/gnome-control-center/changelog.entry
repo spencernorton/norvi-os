@@ -1,3 +1,10 @@
+gnome-control-center (1:50.3-0ubuntu0.3+norvi0.21) resolute; urgency=medium
+
+  * Add Fast Blur to Appearance. It turns on the window-glass package's own
+    compositor libraries for the next login and is hidden without them.
+
+ -- NorviTechGH <12041021+NorviTechGH@users.noreply.github.com>  Fri, 25 Dec 2026 19:00:00 +0000
+
 gnome-control-center (1:50.3-0ubuntu0.3+norvi0.20.0.1) resolute; urgency=medium
 
   * Bring back the Online Accounts and Sharing panels, which 0.20 removed

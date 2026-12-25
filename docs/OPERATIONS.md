@@ -116,6 +116,28 @@ for the exact override points and contrast checks.
 
 On an existing amd64 desktop, use `sudo apt update` followed by `sudo apt upgrade` once the new release appears in its configured channel. This allows APT to add the new glass recommendation while upgrading the desktop.
 
-The extension reuses cached application backdrops on a matching Ubuntu 26.04 Wayland compositor. Custom effects and fractional blur radii use their original v76 pipelines. The native component checks the installed Ubuntu packages and library hashes at login. A newer Ubuntu update starts the standard compositor until a corresponding glass build is available.
+Custom effects and fractional blur radii use their original v76 pipelines.
 
-To return to the standard compositor while keeping window glass, create `~/.config/norvi-window-glass/disable-native` and sign in again. Remove the file and start a new session to select the compatible native component again. After a GNOME Shell crash this happens by itself until the next restart. To remove the packaged extension, use `sudo apt remove norvi-window-glass`. An existing supported per-user v76 installation resumes its upstream entry points. To restore those entry points immediately before removal, run `/usr/libexec/norvi-window-glass/prepare-extension --restore` in the desktop user account.
+### Fast Blur
+
+The package also carries modified copies of Ubuntu's compositor libraries, which draw the glass with less work. They are off by default. Turn on **Settings → Appearance → Fast Blur** and sign in again. Without the NorviOS Settings package, use this command.
+
+```sh
+mkdir -p ~/.config/norvi-window-glass && touch ~/.config/norvi-window-glass/enable-native
+```
+
+Turn the switch off, or remove the file, and sign in again to return to Ubuntu's own libraries. At each login the package checks the installed Ubuntu packages and library hashes. After an Ubuntu update that it does not know, the switch stays on and the session uses Ubuntu's own libraries until a matching glass build is available. After a GNOME Shell crash it does so until the next restart. This command shows whether the current session uses the modified libraries. It prints `0` when it does not.
+
+```sh
+grep -c norvi-window-glass /proc/$(pgrep -xo -u "$USER" gnome-shell)/maps
+```
+
+Up to version 1.5.0 the libraries were on by default and `~/.config/norvi-window-glass/disable-native` turned them off. That file no longer has an effect.
+
+### Lock screen
+
+Blur my Shell no longer blurs the lock screen by default, because Lock Screen Suite draws it. Without Lock Screen Suite, turn on **Lockscreen blur** in the Blur my Shell preferences.
+
+### Removal
+
+To remove the packaged extension, use `sudo apt remove norvi-window-glass`. An existing supported per-user v76 installation resumes its upstream entry points. To restore those entry points immediately before removal, run `/usr/libexec/norvi-window-glass/prepare-extension --restore` in the desktop user account.

@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import tarfile
@@ -31,4 +32,7 @@ assert (schema / 'gschemas.compiled').is_file()
 keys = subprocess.check_output(['gsettings', '--schemadir', str(schema), 'list-keys',
                                 'org.gnome.shell.extensions.blur-my-shell.applications'], text=True)
 assert {'blur', 'pipeline', 'dynamic-opacity', 'opacity', 'rounded-corners'} <= set(keys.splitlines())
+lockscreen = 'org.gnome.shell.extensions.blur-my-shell.lockscreen'
+assert subprocess.check_output(['gsettings', '--schemadir', str(schema), 'get', lockscreen, 'blur'],
+                               env={**os.environ, 'GSETTINGS_BACKEND': 'memory'}, text=True).strip() == 'false'
 print(f'Verified {len(base.keys() | modules.keys())} installed modules/assets, the GPL license, UUID and application schema.')

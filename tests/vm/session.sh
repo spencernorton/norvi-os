@@ -17,15 +17,18 @@ cp source/tests/vm/session-probe/* "$ext/acceptance@norvi.test/"
 gjs -m source/tests/vm/test_visible_surface.mjs
 timeout --foreground --kill-after=10s 320s dbus-run-session -- bash -euo pipefail <<'SESSION'
 case "${NORVI_GLASS_TEST_PROFILE:-baseline}" in
+    optin | upgrade)
+        # What the Fast Blur switch in Settings does.
+        mkdir -p "$XDG_CONFIG_HOME/norvi-window-glass"
+        touch "$XDG_CONFIG_HOME/norvi-window-glass/enable-native"
+        ;;
+esac
+case "${NORVI_GLASS_TEST_PROFILE:-baseline}" in
     upgrade)
         gnome-extensions install --force blur-my-shell.zip
         # The installed Ubuntu service hook prepares this existing user copy at launch.
         ;;
-    optout)
-        mkdir -p "$XDG_CONFIG_HOME/norvi-window-glass"
-        touch "$XDG_CONFIG_HOME/norvi-window-glass/disable-native"
-        ;;
-    fresh) ;;
+    fresh | optin) ;;
     baseline) gnome-extensions install --force blur-my-shell.zip ;;
 esac
 # Ubuntu's web search provider looks up the desktop's registered HTTPS browser.
@@ -59,7 +62,7 @@ if [[ ${NORVI_GLASS_TEST_PROFILE:-baseline} != baseline ]]; then
 fi
 if grep -E 'NORVI-SESSION fail:|JS ERROR:|-CRITICAL' evidence/shell.log; then exit 1; fi
 export GSETTINGS_SCHEMA_DIR="$XDG_DATA_HOME/gnome-shell/extensions/blur-my-shell@aunetx/schemas"
-if [[ ${NORVI_GLASS_TEST_PROFILE:-} == fresh || ${NORVI_GLASS_TEST_PROFILE:-} == optout ]]; then
+if [[ ${NORVI_GLASS_TEST_PROFILE:-} == fresh || ${NORVI_GLASS_TEST_PROFILE:-} == optin ]]; then
     export GSETTINGS_SCHEMA_DIR=/usr/share/gnome-shell/extensions/blur-my-shell@aunetx/schemas
 fi
 schema=org.gnome.shell.extensions.blur-my-shell.applications

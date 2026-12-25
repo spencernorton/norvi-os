@@ -1,3 +1,14 @@
+norvi-os (1.8.0) resolute; urgency=medium
+
+  * Release window glass again. Popup blur keeps up with a popup that opens or
+    resizes, so the top-bar sheets grow and shrink into each other.
+  * Turn the private compositor libraries off unless the user asks for them
+    with Fast Blur in Settings. They now match Mutter 50.1-0ubuntu2.6 and
+    GNOME Shell 50.1-0ubuntu1.5 and 1.6.
+  * Leave the lock screen to Lock Screen Suite by default.
+
+ -- NorviTech <apt@globalentry.systems>  Fri, 25 Dec 2026 19:00:00 +0000
+
 norvi-os (1.7.0) resolute; urgency=medium
 
   * Move between weather, Quick Access and the clock at the right end of the

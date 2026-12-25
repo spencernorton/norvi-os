@@ -4,6 +4,16 @@ All notable changes to NorviOS are documented here.
 
 ## Unreleased
 
+## 1.8.0 — 2026-12-25
+
+- Add **Fast Blur** to Settings → Appearance. It turns on the modified compositor libraries that come with window glass, from the next login. They are now off unless you turn them on, also after an update from 1.5.0. Glass looks the same without them and takes more processor time.
+
+- Keep Fast Blur working across the coming GNOME Shell update: the libraries match Ubuntu's Mutter 50.1-0ubuntu2.6 with GNOME Shell 50.1-0ubuntu1.5 and 50.1-0ubuntu1.6. A release now fails if Ubuntu has moved on to versions they do not support.
+
+- Leave the lock screen to Lock Screen Suite. Blur my Shell changed the same background, and which of the two won depended on the order they started in. Its own lock-screen blur is now off by default.
+
+- Include window glass in every desktop release again.
+
 - Notifications still leave the list after their time when the screen was locked in between. Locking stopped their timers for good. The time now starts again at the unlock, so nothing disappears before you have seen it.
 
 - Turning off Norvi Notifications no longer undoes a change that another extension made to GNOME's notifications in the meantime.
@@ -20,15 +30,15 @@ All notable changes to NorviOS are documented here.
 
 - Blur a popup in the first frame that shows it. One that opened again got its blur a frame later.
 
-- Tell Quick Access that popup blur follows a resize, so its sheets grow and shrink into each other. Beside window glass 1.5.0 they swap at once.
+- Tell Quick Access that popup blur follows a resize, so its sheets grow and shrink into each other.
 
-- Fewer short freezes on NVIDIA graphics while other programs start, stop or use the GPU: for each frame it draws, the desktop no longer makes two driver calls that can wait for those programs. Fullscreen games and videos that are shown directly on the monitor work as before. This needs the native window-glass libraries to be active.
+- Fewer short freezes on NVIDIA graphics while other programs start, stop or use the GPU: for each frame it draws, the desktop no longer makes two driver calls that can wait for those programs. Fullscreen games and videos that are shown directly on the monitor work as before. This needs Fast Blur.
 
-- Shorter pauses when the desktop locks, unlocks, opens a menu or changes a style: GNOME Shell now looks up its style rules by class and id instead of trying every rule on every widget. This works when the native window-glass libraries are active.
+- Shorter pauses when the desktop locks, unlocks, opens a menu or changes a style: GNOME Shell now looks up its style rules by class and id instead of trying every rule on every widget. This needs Fast Blur.
 
 - Lock and unlock with a shorter pause: Blur my Shell no longer restyles the whole desktop when another extension's stylesheet loads and its own light or dark style stays the same.
 
-- Cut GNOME Shell's memory use on NVIDIA graphics when the native window-glass libraries are active. NVIDIA's driver no longer keeps a second copy of large textures in RAM, and big temporary buffers go back to the system once freed. The libraries now match Ubuntu's Mutter 50.1-0ubuntu2.6. This reaches installed desktops with the next window-glass package; desktop releases still carry the 1.5.0 one.
+- Cut GNOME Shell's memory use on NVIDIA graphics with Fast Blur. NVIDIA's driver no longer keeps a second copy of large textures in RAM, and big temporary buffers go back to the system once freed.
 
 - Go back to Ubuntu's own libraries until the next restart if GNOME Shell crashes with the native window-glass ones, so a crash at sign-in cannot repeat at every attempt.
 

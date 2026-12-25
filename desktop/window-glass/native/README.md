@@ -22,7 +22,9 @@ The verified source supplement contains the original tarball, Debian packaging t
 
 ## Activation
 
-The systemd user generator recognizes Ubuntu's verified GNOME Shell unit and emits a drop-in for `org.gnome.Shell@ubuntu.service`. At each start a compatibility check reads the OS identity, installed Mutter and GNOME Shell package versions, the hashes of the installed binary interfaces and the hashes of the four private libraries and the loader. It also honors a user's existing loader or `GLIBC_TUNABLES` settings or a `~/.config/norvi-window-glass/disable-native` file. The unit runs Ubuntu's ordinary `/usr/bin/gnome-shell` in every case. Removing the opt-out file restores automatic selection at the next eligible Shell start.
+The systemd user generator recognizes Ubuntu's verified GNOME Shell unit and emits a drop-in for `org.gnome.Shell@ubuntu.service`. At each start a compatibility check reads the OS identity, installed Mutter and GNOME Shell package versions, the hashes of the installed binary interfaces and the hashes of the four private libraries and the loader. It selects the private libraries only if the user has turned them on, which creates `~/.config/norvi-window-glass/enable-native`, and leaves a user's existing loader or `GLIBC_TUNABLES` settings alone. The unit runs Ubuntu's ordinary `/usr/bin/gnome-shell` in every case.
+
+One build serves each GNOME Shell version that has an `ubuntu-VERSION.sha256` file here. Add a version only if Ubuntu's update leaves GNOME Shell's C sources unchanged. Otherwise rebuild from the new source.
 
 An eligible launch uses glibc's object-search audit hook for the three known Mutter SONAMEs, GNOME Shell's style library and their Ubuntu paths. GNOME's dynamic linker and GObject Introspection then reach the same library objects. The hook checks the Shell executable and a one-use PID marker, clears the variables the unit set for it, and pins the files with close-on-exec descriptors. Child applications load system libraries. The hook subscribes only to library searches. No polling or per-frame callback runs in the loader. [Linux dynamic-linker auditing](https://man7.org/linux/man-pages/man7/rtld-audit.7.html)
 
@@ -40,9 +42,9 @@ GNOME Shell styles its widgets with CSS. For each widget it tries every selector
 
 ## Frames
 
-Mutter registers a kernel framebuffer for every frame it draws and closes it again when the next frame is on screen. Both calls run on the Shell's main thread. In NVIDIA's driver they wait for a lock that all GPU programs on the computer share, so starting a game or closing a video could stop the desktop for a tenth of a second. A monitor's frames rotate through about three buffers. `swapchain-framebuffers.patch` registers each buffer once and closes its framebuffer when the buffer is freed. It acts on every graphics driver. Fullscreen windows that Mutter shows directly, without drawing them itself, still register their own buffers.
+Mutter registers a kernel framebuffer for every frame it draws and closes it again when the next frame is on screen. Both calls run on the Shell's main thread. In NVIDIA's driver they wait for a lock that all GPU programs on the computer share, so starting a game or closing a video could stop the desktop for a tenth of a second. A monitor's frames rotate through about three buffers. `swapchain-framebuffers.patch` registers each buffer once and closes its framebuffer when the buffer is freed. It acts only on NVIDIA's driver. Reuse has not been tried on a real AMD or Intel monitor, and the wait has not been seen there. Fullscreen windows that Mutter shows directly, without drawing them itself, still register their own buffers.
 
-The tests below run headless and never register a framebuffer. After changing or refreshing this patch, also check a session with a display: a running animation, a mode change, and the screen off and on again. A virtual machine with virtio-gpu is enough.
+The tests below run headless and never register a framebuffer. After changing or refreshing this patch, also check a session with a display: a running animation, a mode change, and the screen off and on again. A virtual machine with virtio-gpu covers the path of the other drivers. NVIDIA needs a real monitor.
 
 ## Test a staged package
 
@@ -54,4 +56,4 @@ python3 -I desktop/window-glass/native/tests/run-linux.py "$STAGE" \
     "$UBUNTU_MUTTER_DEB" "$UBUNTU_GIR_DEB"
 ```
 
-Each case starts GNOME Shell with a virtual monitor, a private Wayland session and a new home. An extension queries both GObject signals, compares the style of two widgets with fixed values and launches a child that opens Mutter. The fixture checks the shell executable, mapped objects and child environment. The fallback cases cover a simulated newer Ubuntu revision, user opt-out, an earlier crash, a modified stock library, missing files, an empty manifest, another OS release, a changed Ubuntu unit and a new vendor-provided Ubuntu instance service.
+Each case starts GNOME Shell with a virtual monitor, a private Wayland session and a new home. An extension queries both GObject signals, compares the style of two widgets with fixed values and launches a child that opens Mutter. The fixture checks the shell executable, mapped objects and child environment. The fallback cases cover a simulated newer Ubuntu revision, a user who has not turned the libraries on, an earlier crash, a modified stock library, missing files, an empty manifest, another OS release, a changed Ubuntu unit and a new vendor-provided Ubuntu instance service.
