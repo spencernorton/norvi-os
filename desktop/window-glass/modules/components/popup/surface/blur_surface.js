@@ -113,6 +113,8 @@ export const PopupBlurSurface = class PopupBlurSurface {
         );
         this.blur_actor = this.pipeline.create_actor('bms-popup-blurred-widget');
         this.blur_actor.add_style_class_name('bms-popup-blurred-widget');
+        // Tells Quick Access that this blur keeps up with a menu that resizes.
+        this.blur_actor.followsResize = true;
         this.actor = this.blur_actor;
         return true;
     }

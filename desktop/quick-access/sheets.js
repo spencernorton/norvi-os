@@ -64,6 +64,13 @@ function shareCorner(a, b) {
     return Math.abs(a.x + a.width - b.x - b.width) <= 2 && Math.abs(a.y - b.y) <= 2;
 }
 
+// Whether the blur behind a menu can resize with it. Blur my Shell's own, and
+// window glass up to 1.5.0, keep the old size until the menu is still.
+function canResize({actor}) {
+    const glass = actor.get_previous_sibling();
+    return !glass?.has_style_class_name?.('bms-popup-blurred-widget') || glass.followsResize === true;
+}
+
 // The contents of the sheet that was replaced, dissolving over the new one.
 // The old menu has closed by now. It stays mapped but unseen until this is
 // done, because a clone of an unmapped actor maps it again for every frame.
@@ -498,7 +505,7 @@ export class Sheets {
         const resizing = this._menus.get(old).resize;
         const place = resizing?.target ?? frameOf(old.box);
         const to = frameOf(next.box);
-        if (!this._motion.enable_animations || !shareCorner(place, to)) {
+        if (!this._motion.enable_animations || !shareCorner(place, to) || !canResize(next)) {
             this._release(shown, PopupAnimation.NONE);
             return;
         }

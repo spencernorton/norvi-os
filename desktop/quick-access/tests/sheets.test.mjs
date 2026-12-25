@@ -67,6 +67,8 @@ class Actor extends Emitter {
     }
     get mapped() { return this.visible && (!this.parent || this.parent.mapped); }
     get_parent() { return this.parent; }
+    get_previous_sibling() { return this.parent.children[this.parent.children.indexOf(this) - 1] ?? null; }
+    has_style_class_name(name) { return this.styles?.includes(name) ?? false; }
     get_children() { return [...this.children]; }
     contains(other) { return this === other || this.children.some(child => child.contains(other)); }
     add_child(child) { child.parent = this; this.children.push(child); }
@@ -339,6 +341,26 @@ test('without animations, or from another corner, the sheets just swap', () => {
     assert.equal(clock._boxPointer.visible, false);
     assert.equal(echoes().length, 0);
     untouched(quick);
+});
+
+test('the sheets just swap over a blur that cannot resize with them', () => {
+    for (const followsResize of [undefined, true]) {
+        const {quick, clock} = setup();
+        const glass = new Actor({styles: ['bms-popup-blurred-widget'], followsResize});
+        uiGroup.add_child(glass);
+        uiGroup.set_child_above_sibling(glass, quick.actor);
+        assert.equal(clock.actor.get_previous_sibling(), glass);
+        quick.open(2);
+        settle();
+        clock.open(2);
+        while (clock._boxPointer.opacity === 1)
+            frame();
+        assert.deepEqual([clock.box.width, clock.box.height], (followsResize ? quick : clock).box.natural);
+        assert.equal(echoes().length, followsResize ? 1 : 0);
+        assert.equal(quick._boxPointer.visible, Boolean(followsResize));
+        settle();
+        untouched(clock);
+    }
 });
 
 test('crossing a button does not open its menu, stopping on it does', () => {

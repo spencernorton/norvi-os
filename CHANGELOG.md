@@ -14,6 +14,8 @@ All notable changes to NorviOS are documented here.
 
 - Blur a popup in the first frame that shows it. One that opened again got its blur a frame later.
 
+- Tell Quick Access that popup blur follows a resize, so its sheets grow and shrink into each other. Beside window glass 1.5.0 they swap at once.
+
 - Fewer short freezes on NVIDIA graphics while other programs start, stop or use the GPU: for each frame it draws, the desktop no longer makes two driver calls that can wait for those programs. Fullscreen games and videos that are shown directly on the monitor work as before. This needs the native window-glass libraries to be active.
 
 - Shorter pauses when the desktop locks, unlocks, opens a menu or changes a style: GNOME Shell now looks up its style rules by class and id instead of trying every rule on every widget. This works when the native window-glass libraries are active.
@@ -36,7 +38,7 @@ All notable changes to NorviOS are documented here.
 
 ## 1.7.0 — 2026-12-25
 
-- Move between weather, Quick Access and the clock at the right end of the bar as one sheet. The open sheet stays up while the next one is laid out, then takes its size and contents, so the desktop no longer flashes through on the way. A pointer that only crosses a button no longer opens its menu. The neighbouring sheets open in the clock panel's column too, and the audio level helper starts once the sheet is still. With animations turned off the sheets swap at once.
+- Move between weather, Quick Access and the clock at the right end of the bar as one sheet. The open sheet stays up while the next one is laid out, then takes its size and contents, so the desktop no longer flashes through on the way. A pointer that only crosses a button no longer opens its menu. The neighbouring sheets open in the clock panel's column too, and the audio level helper starts once the sheet is still. With animations turned off, or beside a menu blur that cannot follow a resize, the sheets swap at once.
 - Open Quick Access without a 40 ms pause while audio plays: starting its level meter no longer copies the whole Shell process.
 - Show playback and microphone activity inside the filled volume tracks while Quick Access is open. Both highlights rise smoothly and fade more gradually between readings. The microphone indicator stays on during silence. Reduced motion keeps both tracks still.
 - Let Settings discover optional Quick Access toggles and place them alongside the three built-in toggles in any order. Existing layouts keep their order until edited.
