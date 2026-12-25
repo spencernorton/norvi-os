@@ -85,14 +85,28 @@ export default class NorviNotificationsExtension extends Extension {
         const tray = Main.messageTray;
         const settings = this._settings;
 
-        this._orig = {
-            show: tray._showNotification,
-            hide: tray._hideNotification,
-            completed: tray._showNotificationCompleted,
-            update: tray._updateShowingNotification,
+        this._undoBanner = [];
+        // Replace tray[name] until the banner is unpatched. If something has
+        // wrapped it by then, that wrapper stays and ours only passes through.
+        const override = (name, make) => {
+            const inherited = !Object.hasOwn(tray, name);
+            const original = tray[name];
+            const patched = make(original);
+            let active = true;
+            const replacement = function (...args) {
+                return (active ? patched : original).apply(this, args);
+            };
+            tray[name] = replacement;
+            this._undoBanner.push(() => {
+                active = false;
+                if (tray[name] !== replacement)
+                    return;
+                if (inherited)
+                    delete tray[name];
+                else
+                    tray[name] = original;
+            });
         };
-        const {show: origShow, hide: origHide,
-            completed: origCompleted, update: origUpdate} = this._orig;
         const fromBottom = () => this._fromBottom === true;
 
         // Entry vector: stock _showNotification() sets bannerBin.y to
@@ -100,21 +114,21 @@ export default class NorviNotificationsExtension extends Extension {
         // Re-anchor the start point below the bottom edge for bottom-aligned
         // positions before that tween begins (only for a fresh banner, never
         // for mid-flight updates of an already-showing notification).
-        tray._updateShowingNotification = function () {
+        override('_updateShowingNotification', original => function () {
             if (fromBottom() && this._notificationState === MessageTray.State.HIDDEN && this._banner)
                 this._bannerBin.y = this._banner.height;
-            origUpdate.call(this);
+            original.call(this);
             // Action buttons are stock-hidden until hover-expand; always show
             // them when the notification declares actions.
             if (this._banner && this._notification?.actions.length)
                 this._banner.expand(false);
-        };
+        });
 
         // Exit vector: same as stock _hideNotification but slides out through
         // the bottom edge when banners live there.
-        tray._hideNotification = function (animate) {
+        override('_hideNotification', original => function (animate) {
             if (!fromBottom()) {
-                origHide.call(this, animate);
+                original.call(this, animate);
                 return;
             }
 
@@ -140,12 +154,12 @@ export default class NorviNotificationsExtension extends Extension {
                     this._updateState();
                 },
             });
-        };
+        });
 
         // Universal auto-dismiss. Stock only arms the hide timer for
         // non-CRITICAL; we arm it for CRITICAL too unless the source is
         // configured to stay visible.
-        tray._showNotificationCompleted = function () {
+        override('_showNotificationCompleted', original => function () {
             const n = this._notification;
             const isCritical = n?.urgency === MessageTray.Urgency.CRITICAL;
             const sticky = n ? Policy.isSticky(n.source) : false;
@@ -153,26 +167,21 @@ export default class NorviNotificationsExtension extends Extension {
             if (!isCritical || (!sticky && settings.get_boolean('force-critical-timeout'))) {
                 this._updateNotificationTimeout(settings.get_uint('banner-timeout-ms'));
             } else {
-                origCompleted.call(this);
+                original.call(this);
             }
-        };
-
-        // Keep stock _showNotification: with the two hooks above it already
-        // follows the configured edge. Reference it so linters see intent.
-        void origShow;
+        });
+        // Stock _showNotification stays: with the hooks above it already
+        // follows the configured edge.
     }
 
     _unpatchBanner() {
-        const tray = Main.messageTray;
-        if (!this._orig)
+        if (!this._undoBanner)
             return;
+        for (const undo of this._undoBanner.reverse())
+            undo();
+        this._undoBanner = null;
 
-        tray._updateShowingNotification = this._orig.update;
-        tray._hideNotification = this._orig.hide;
-        tray._showNotificationCompleted = this._orig.completed;
-        this._orig = null;
-
-        const bin = tray._bannerBin;
+        const bin = Main.messageTray._bannerBin;
         bin.set_x_align(Clutter.ActorAlign.CENTER);
         bin.set_y_align(Clutter.ActorAlign.START);
         bin.margin_left = 0;

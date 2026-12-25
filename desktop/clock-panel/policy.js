@@ -18,7 +18,7 @@ import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 
-let _origAddNotification = null;
+let _undo = null;
 let _settings = null;
 const _ttlTimers = new Map();
 
@@ -51,18 +51,21 @@ export function isSticky(source) {
 }
 
 function unscheduleTtl(notification) {
-    const id = _ttlTimers.get(notification);
-    if (id) {
-        GLib.source_remove(id);
-        _ttlTimers.delete(notification);
-    }
+    const timer = _ttlTimers.get(notification);
+    if (!timer)
+        return;
+    _ttlTimers.delete(notification);
+    GLib.source_remove(timer.id);
+    notification.disconnect(timer.destroyId);
 }
 
 function scheduleTtl(notification, seconds) {
     if (_ttlTimers.has(notification))
         return;
+    const destroyId = notification.connect('destroy', () => unscheduleTtl(notification));
     const id = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, seconds, () => {
         _ttlTimers.delete(notification);
+        notification.disconnect(destroyId);
         const tray = Main.messageTray;
         // Don't rip a notification off the screen while its banner is up;
         // give it a short grace period and re-check.
@@ -73,42 +76,64 @@ function scheduleTtl(notification, seconds) {
         notification.destroy(MessageTray.NotificationDestroyedReason.EXPIRED);
         return GLib.SOURCE_REMOVE;
     });
-    _ttlTimers.set(notification, id);
+    _ttlTimers.set(notification, {id, destroyId});
 }
 
-function patchedAddNotification(notification) {
-    if (matches(this, 'blocked-apps')) {
+function expireLater(source, notification) {
+    const ttl = _settings.get_uint('tray-ttl-seconds');
+    if (ttl === 0 || notification.isTransient || matches(source, 'sticky-apps'))
+        return;
+    scheduleTtl(notification, ttl);
+}
+
+function addWithPolicy(source, notification, original) {
+    if (matches(source, 'blocked-apps')) {
         notification.destroy(MessageTray.NotificationDestroyedReason.EXPIRED);
         return;
     }
 
-    if (matches(this, 'transient-apps'))
+    if (matches(source, 'transient-apps'))
         notification.isTransient = true;
 
-    _origAddNotification.call(this, notification);
+    original.call(source, notification);
 
-    const ttl = _settings.get_uint('tray-ttl-seconds');
-    if (ttl > 0 && !matches(this, 'sticky-apps') && !notification.isTransient) {
-        notification.connect('destroy', () => unscheduleTtl(notification));
-        scheduleTtl(notification, ttl);
-    }
+    expireLater(source, notification);
 }
 
 export function install(settings) {
-    if (_origAddNotification)
+    if (_undo)
         return;
     _settings = settings;
-    _origAddNotification = MessageTray.Source.prototype.addNotification;
-    MessageTray.Source.prototype.addNotification = patchedAddNotification;
+    const prototype = MessageTray.Source.prototype;
+    const original = prototype.addNotification;
+    let active = true;
+    const replacement = function (notification) {
+        // Another extension may still call this after we were turned off.
+        if (active)
+            addWithPolicy(this, notification, original);
+        else
+            original.call(this, notification);
+    };
+    prototype.addNotification = replacement;
+    _undo = () => {
+        active = false;
+        if (prototype.addNotification === replacement)
+            prototype.addNotification = original;
+    };
+    // Locking the screen turns this extension off and on again, which stops the
+    // timers. Start them afresh, so nothing expires before it can be seen.
+    for (const source of Main.messageTray.getSources()) {
+        for (const notification of [...source.notifications])
+            expireLater(source, notification);
+    }
 }
 
 export function uninstall() {
-    if (!_origAddNotification)
+    if (!_undo)
         return;
-    MessageTray.Source.prototype.addNotification = _origAddNotification;
-    _origAddNotification = null;
+    _undo();
+    _undo = null;
     _settings = null;
-    for (const [, id] of _ttlTimers)
-        GLib.source_remove(id);
-    _ttlTimers.clear();
+    for (const notification of [..._ttlTimers.keys()])
+        unscheduleTtl(notification);
 }

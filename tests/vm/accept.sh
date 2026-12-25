@@ -149,6 +149,24 @@ snapshot evidence/after
 diff -ru evidence/before evidence/after
 echo 'PASS: branding installs twice and restores the original system state twice'
 
+# A login logo and a boot splash that somebody chose come back as well.
+sed -i -E "s|^#? ?logo=.*|logo='/opt/example/logo \& name.svg'|" /etc/gdm3/greeter.dconf-defaults
+update-alternatives --set default.plymouth "$(readlink -f /usr/share/plymouth/themes/default.plymouth)"
+rm -rf evidence/before evidence/after
+mkdir -p evidence/before evidence/after
+snapshot evidence/before
+grep -q '^Status: manual' evidence/before/plymouth
+bash source/install.sh
+test "$(readlink -f /usr/share/plymouth/themes/default.plymouth)" = /usr/share/plymouth/themes/norvitech/norvitech.plymouth
+# Somebody edits the login screen's file while the branding is installed.
+echo '# edited since' >> /etc/gdm3/greeter.dconf-defaults
+bash source/uninstall.sh
+grep -qx '# edited since' /etc/gdm3/greeter.dconf-defaults
+sed -i '/^# edited since$/d' /etc/gdm3/greeter.dconf-defaults
+snapshot evidence/after
+diff -ru evidence/before evidence/after
+echo 'PASS: branding restores a chosen login logo and boot splash'
+
 # A metapackage must remain independently removable; its recommended components
 # stay installed while the metapackage passes each package-manager transition.
 bash source/tests/vm/install-candidate.sh ./candidate.deb

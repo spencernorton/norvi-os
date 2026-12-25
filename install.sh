@@ -38,6 +38,12 @@ find "$SPINNER" -maxdepth 1 -type f ! -name 'spinner.plymouth' -exec cp -t "$THE
 install -m644 "$SRC/plymouth/watermark.png" "$THEME_DIR/watermark.png"
 install -m644 "$SRC/plymouth/norvitech.plymouth" "$THEME_DIR/norvitech.plymouth"
 
+# A theme somebody chose by hand comes back on uninstall. `--auto` below would forget it.
+chosen="$(update-alternatives --query default.plymouth 2>/dev/null |
+  awk '/^Status: manual/ {manual = 1} /^Value: / && manual {print $2; exit}' || true)"
+if [ -n "$chosen" ] && [ "$chosen" != "$THEME_DIR/norvitech.plymouth" ]; then
+  printf '%s\n' "$chosen" > "$SHARE/plymouth.before"
+fi
 update-alternatives --install /usr/share/plymouth/themes/default.plymouth \
   default.plymouth "$THEME_DIR/norvitech.plymouth" 200
 update-alternatives --auto default.plymouth
@@ -80,6 +86,11 @@ set_greeter_logo() {
   fi
   rm -rf "$vd" "$vout"
   chmod 644 "$tmp"
+  # Keep the file as it was before the first install, and as this left it.
+  if ! grep -qxF "$want" "$GREETER"; then
+    cp "$GREETER" "$SHARE/greeter.before"
+    cp "$tmp" "$SHARE/greeter.after"
+  fi
   mv -f "$tmp" "$GREETER"   # same dir -> atomic rename
 }
 set_greeter_logo
