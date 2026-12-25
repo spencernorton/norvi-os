@@ -30,9 +30,9 @@ sudo apt install norvi-os                                  # the metapackage: co
 
 ```
 
-The stable archive includes the metapackage and most of its components.
-For XDock, Wallpaper Suite and Timecrate, follow the [full desktop
-install instructions](../README.md#install) to use the signed candidate channel.
+Window glass, Quick Access and the clock panel are in the signed candidate
+channel. Follow the [full desktop install instructions](../README.md#install)
+to use it.
 
 `norvi-os` pins no versions: each component updates on its own through apt
 and unattended-upgrades, and any one of them can be removed without removing
