@@ -454,7 +454,7 @@ test('popup blur surface disconnects before-paint sync on update, hide and destr
         },
     };
     const idleCallbacks = [];
-    const resizes = [];
+    let resizes = 0;
     let size = [300, 900];
     const {PopupBlurSurface} = await gjs('../popup/surface/blur_surface.js', {
         'gi://Clutter': {default: {ActorBox: class { init_rect(...rect) { this.rect = rect; } }}},
@@ -466,7 +466,7 @@ test('popup blur surface disconnects before-paint sync on update, hide and destr
         }},
         'gi://Meta': {default: {LaterType: {BEFORE_REDRAW: 2}}},
         '../../../render/dynamic_surface.js': {DynamicPipeline: class {}},
-        '../../../render/shader/texture_region.js': {notePopupResize: (...known) => resizes.push(known)},
+        '../../../render/shader/texture_region.js': {notePopupResize: () => resizes++},
         '../actors.js': {has_any_style_class: () => false, has_style_class: () => false},
         './fade.js': {PopupBlurSurfaceFade: class { get_opacity() { return 255; } }},
         './placement.js': {PopupBlurSurfacePlacement: class {
@@ -478,7 +478,11 @@ test('popup blur surface disconnects before-paint sync on update, hide and destr
             has_surface_geometry_changed() { return true; }
             has_valid_geometry() { return true; }
             update_surface_geometry() { return true; }
-            prepare_visible_geometry() { return true; }
+            prepare_visible_geometry() {
+                const ready = this.ready;
+                this.ready = true;
+                return ready;
+            }
             hide() { this.ready = false; }
         }},
         './signals.js': {PopupBlurSurfaceSignals: class { destroy() {} }},
@@ -529,22 +533,29 @@ test('popup blur surface disconnects before-paint sync on update, hide and destr
     assert.equal(idleCallbacks.length, 0);
     // The blur takes the popup's new size in this same frame.
     assert.deepEqual(allocated, [[0, 0, 300, 200]]);
-    // Its textures learn the full size in pixels.
-    assert.deepEqual(resizes, [[450, 1350]]);
-    // A popup that only moves is not resizing.
-    surface.queue_geometry_sync();
-    stage.emit('before-paint');
-    assert.equal(allocated.length, 2);
-    assert.equal(resizes.length, 1);
+    // Its textures stay while it resizes.
+    assert.equal(resizes, 1);
 
     // Hide and destroy clean up any armed before-paint handler.
     surface.queue_geometry_sync();
     assert.equal(stage.handlers.size, 1);
     surface.hide_surface();
     assert.equal(stage.handlers.size, 0);
-    // The next popup in this place starts without a known size.
-    assert.deepEqual({...surface.largest}, {width: 0, height: 0});
-    surface.placement.ready = true;
+
+    // A popup that opens again is blurred in the first frame that shows it, in full.
+    actor.mapped = true;
+    allocated.length = 0;
+    surface.update();
+    assert.equal(allocated.length, 0, 'not before it is laid out');
+    assert.equal(stage.handlers.size, 1);
+    stage.emit('before-paint');
+    assert.deepEqual([actor.visible, allocated], [true, [[0, 0, 300, 200]]]);
+    // So is one that opens for the first time, and only then has a place.
+    surface.hide_surface();
+    surface.queue_geometry_sync();
+    stage.emit('before-paint');
+    assert.deepEqual([actor.visible, allocated.length], [true, 2]);
+
     surface.queue_geometry_sync();
     assert.equal(stage.handlers.size, 1);
     surface.destroy();
@@ -575,23 +586,16 @@ test('a resizing popup keeps its textures instead of replacing them on the way',
     assert.equal(paint(texture, [1080]), 1);
     assert.equal(texture.height, 1080);
 
-    // Growing to a size the popup had before takes one step, in each dimension.
-    texture.height = 237;
-    notePopupResize(392, 2112);
-    assert.equal(paint(texture, grow), 1);
-    assert.equal(texture.height, 2112);
-    assert.equal(getTextureCapacity(300, 200, largestViewSize().width), 392);
-    // Shrinking takes none until the popup has settled.
-    assert.equal(paint(texture, grow.toReversed()), 0);
+    // A popup that is laid out in full, starts small and grows, or shrinks, keeps them until it settles.
+    texture.height = 2112;
+    notePopupResize();
+    assert.equal(paint(texture, [...grow, ...grow.toReversed()]), 0);
+    // One that outgrows them still gets headroom, and its other dimension stays.
+    assert.equal(getTextureCapacity(400, 237, largestViewSize().height), 500);
     assert.equal(getTextureCapacity(200, 2112, largestViewSize().height), 2112);
     now += 250_000;
     assert.equal(paint(texture, [237]), 1);
     assert.equal(texture.height, 237);
-
-    // A popup that outgrows what is known of it still gets headroom, and never less than it needs.
-    notePopupResize(392, 300);
-    assert.equal(getTextureCapacity(400, 237, largestViewSize().height), 500);
-    assert.equal(getTextureCapacity(2400, 237, largestViewSize().height), 2400);
 });
 
 test('an unchanged popup or overview style does not restyle the Shell', async () => {

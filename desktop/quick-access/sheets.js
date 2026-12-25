@@ -19,9 +19,6 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 const RESIZE_MS = 200;
 const REVEAL_MS = 140;
 const DISSOLVE_MS = 90;
-// Frames a sheet needs before it can be shown whole: one to lay it out and
-// one for its glass, plus one more the first time it is ever opened.
-const PREPARE_FRAMES = 2;
 // A pointer on its way to another button is not asking for the one it crosses.
 // Wait until it slows below about 0.2 px/ms, or has stayed this long.
 const POINTER_POLL_MS = 16;
@@ -55,10 +52,23 @@ function frameOf(actor) {
     return {x: Math.round(x), y: Math.round(y), width: Math.round(x2 - x1), height: Math.round(y2 - y1)};
 }
 
+// What a sheet shows: its children, where they are and how opaque.
+function contentsOf(box) {
+    return box.get_children().filter(child => child.mapped)
+        .map(child => ({child, box: child.get_allocation_box(), opacity: child.opacity}));
+}
+
 // Whether two sheets hang from the same corner. The clock panel can also open
 // on another display, where there is nothing to grow out of.
 function shareCorner(a, b) {
     return Math.abs(a.x + a.width - b.x - b.width) <= 2 && Math.abs(a.y - b.y) <= 2;
+}
+
+// Whether the blur behind a menu can resize with it. Blur my Shell's own, and
+// window glass up to 1.5.0, keep the old size until the menu is still.
+function canResize({actor}) {
+    const glass = actor.get_previous_sibling();
+    return !glass?.has_style_class_name?.('bms-popup-blurred-widget') || glass.followsResize === true;
 }
 
 // The contents of the sheet that was replaced, dissolving over the new one.
@@ -93,14 +103,19 @@ class Echo {
     }
 }
 
-// Resizes an open sheet from the previous sheet's size to its own.
+// Resizes an open sheet from the previous sheet's size to its own, while the
+// previous contents dissolve.
 class Resize {
-    constructor(menu, from, to, done) {
+    constructor(menu, from, to, echo, done) {
         const box = this._box = menu.box;
         this._done = done;
         this._pointer = menu._boxPointer;
         this._from = from;
         this._to = to;
+        this._echo = echo;
+        // GNOME paints menus through a buffer of their size, which would have
+        // to be replaced in every frame. A solid sheet looks the same without.
+        this._pointer.set_offscreen_redirect(Clutter.OffscreenRedirect.AUTOMATIC_FOR_OPACITY);
         const node = box.get_theme_node();
         const inset = side => node.get_padding(side) + node.get_border_width(side);
         this._inset = {
@@ -118,7 +133,6 @@ class Resize {
             }, this);
             return {child, hold, opacity: child.opacity};
         });
-        this._echo = null;
         this._clock = Clutter.Timeline.new_for_actor(box, RESIZE_MS);
         this._clock.progress_mode = Clutter.AnimationMode.EASE_OUT_CUBIC;
         this._clock.connect('new-frame', () => this._draw());
@@ -141,11 +155,6 @@ class Resize {
     get contents() {
         return this._held.filter(({child}) => child.mapped)
             .map(({child, hold}) => ({child, box: hold.box, opacity: child.opacity}));
-    }
-
-    dissolve(echo) {
-        this._echo = echo;
-        this._draw();
     }
 
     // Let go of the previous menu, because it is opening again or gone.
@@ -208,6 +217,7 @@ class Resize {
         this._clock = null;
         clock.stop();
         this._endEcho();
+        this._pointer.set_offscreen_redirect(Clutter.OffscreenRedirect.ALWAYS);
         this._box.set_size(...this._fixed);
         for (const {child, hold, opacity} of this._held) {
             child.disconnectObject(this);
@@ -268,6 +278,9 @@ export class Sheets {
             this._replace(menu, 'close', close => animate => this._close(menu, close, animate)),
         ];
         this._menus.set(menu, {undo, resize: null, prepared: false});
+        // The canvas for a menu's arrow is drawn and uploaded again whenever
+        // the size changes. These sheets have no arrow, so it is empty.
+        menu._boxPointer._border.hide();
         menu.connectObject(
             // A sheet that closes part way through keeps its size until it is gone.
             'menu-closed', () => this._settle(menu),
@@ -292,6 +305,7 @@ export class Sheets {
         if (!destroyed) {
             this._settle(menu);
             menu.disconnectObject(this);
+            menu._boxPointer._border.show();
             for (const undo of entry.undo)
                 undo();
         }
@@ -315,8 +329,9 @@ export class Sheets {
     // reached its button while one is open.
     _point(menu, changeMenu) {
         this._forgetPointer();
+        const from = this._manager.activeMenu;
         const focus = global.stage.get_key_focus();
-        if (!this._menus.has(menu) || !this._menus.has(this._manager.activeMenu) ||
+        if (!this._menus.has(menu) || !this._menus.has(from) ||
             (focus && menu.sourceActor.contains(focus))) {
             changeMenu(menu);
             return;
@@ -334,7 +349,7 @@ export class Sheets {
             // Open it unless the pointer has gone on to another button. It may
             // be below this one by now, on its way into the sheet.
             const under = this._manager._menus.find(other => this._covers(other.sourceActor, x, y));
-            if (this._manager.activeMenu && (!under || under === menu))
+            if (this._manager.activeMenu === from && (!under || under === menu))
                 changeMenu(menu);
             return GLib.SOURCE_REMOVE;
         });
@@ -401,8 +416,10 @@ export class Sheets {
         // that is fully transparent. Nobody can mean to press it yet, though.
         pointer.opacity = 1;
         pointer._muteInput = true;
+        // The frame that is about to be drawn lays it out, the next can show it.
+        // Window glass 1.5.0 needs one more for a menu that was never open.
         const entry = this._menus.get(menu);
-        let frames = entry.prepared ? PREPARE_FRAMES : PREPARE_FRAMES + 1;
+        let frames = entry.prepared ? 2 : 3;
         entry.prepared = true;
         swap.clock = Clutter.Timeline.new_for_actor(pointer, 1000);
         swap.clock.set_repeat_count(-1);
@@ -440,13 +457,13 @@ export class Sheets {
     _keep(menu, close, animate) {
         const pointer = menu._boxPointer;
         const kept = {menu, closed: null};
-        pointer.close = (_animate, onComplete) => {
+        const undo = this._replace(pointer, 'close', () => (_animate, onComplete) => {
             kept.closed = onComplete;
-        };
+        });
         try {
             close(animate);
         } finally {
-            delete pointer.close;
+            undo();
         }
         pointer._muteInput = true;
         pointer._muteKeys = true;
@@ -488,21 +505,19 @@ export class Sheets {
         const resizing = this._menus.get(old).resize;
         const place = resizing?.target ?? frameOf(old.box);
         const to = frameOf(next.box);
-        if (!this._motion.enable_animations || !shareCorner(place, to)) {
+        if (!this._motion.enable_animations || !shareCorner(place, to) || !canResize(next)) {
             this._release(shown, PopupAnimation.NONE);
             return;
         }
         const from = resizing?.frame ?? place;
-        const contents = resizing?.contents ?? old.box.get_children().filter(child => child.mapped)
-            .map(child => ({child, box: child.get_allocation_box(), opacity: child.opacity}));
+        const contents = resizing?.contents ?? contentsOf(old.box);
         this._settle(old);
         old._boxPointer.remove_all_transitions();
         old._boxPointer.opacity = 0;
         const entry = this._menus.get(next);
-        entry.resize = new Resize(next, from, to, () => {
+        const echo = new Echo(old, contents, place, next.actor, () => this._release(shown, PopupAnimation.NONE));
+        entry.resize = new Resize(next, from, to, echo, () => {
             entry.resize = null;
         });
-        entry.resize.dissolve(new Echo(old, contents, place, next.actor,
-            () => this._release(shown, PopupAnimation.NONE)));
     }
 }

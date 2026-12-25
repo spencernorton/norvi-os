@@ -50,8 +50,6 @@ export const PopupBlurSurface = class PopupBlurSurface {
         this.transition_update_id = 0;
         this.before_paint_id = 0;
         this.opacity = null;
-        this.largest = { width: 0, height: 0 };
-        this.painted = null;
         this.static_blur = settings.popup.STATIC_BLUR;
         this.static_actor = null;
         this.pipeline = null;
@@ -115,6 +113,8 @@ export const PopupBlurSurface = class PopupBlurSurface {
         );
         this.blur_actor = this.pipeline.create_actor('bms-popup-blurred-widget');
         this.blur_actor.add_style_class_name('bms-popup-blurred-widget');
+        // Tells Quick Access that this blur keeps up with a menu that resizes.
+        this.blur_actor.followsResize = true;
         this.actor = this.blur_actor;
         return true;
     }
@@ -222,25 +222,16 @@ export const PopupBlurSurface = class PopupBlurSurface {
         }
         this.set_actor_position();
         const was_visible = this.actor.visible;
-        if (!this.update_geometry(geometry))
+        if (!this.placement.update_surface_geometry(geometry))
             return;
-        if (!this.placement.prepare_visible_geometry())
+        if (!this.placement.prepare_visible_geometry()) {
+            this.queue_geometry_sync();
             return;
+        }
         this.update_actors_visibility();
         if (!visible || !geometry_changed || !was_visible)
             this.queue_repaint(!visible);
         this.queue_transition_update(transition_state);
-    }
-
-    update_geometry(geometry) {
-        if (!this.placement.update_surface_geometry(geometry))
-            return false;
-        const { width, height } = this.placement;
-        this.largest = {
-            width: Math.max(this.largest.width, width),
-            height: Math.max(this.largest.height, height),
-        };
-        return true;
     }
 
     update_live_surface() {
@@ -254,7 +245,7 @@ export const PopupBlurSurface = class PopupBlurSurface {
             this.hide_surface();
             return;
         }
-        if (!this.update_geometry(geometry))
+        if (!this.placement.update_surface_geometry(geometry))
             return;
         if (!this.placement.prepare_visible_geometry())
             return;
@@ -276,8 +267,6 @@ export const PopupBlurSurface = class PopupBlurSurface {
         this.update_surface_opacity(0);
         this.actor.hide();
         this.placement.hide();
-        this.largest = { width: 0, height: 0 };
-        this.painted = null;
     }
 
     update_opacity() {
@@ -322,7 +311,7 @@ export const PopupBlurSurface = class PopupBlurSurface {
     // after Clutter finishes laying out the popup, so the blur stays locked to
     // the popup with zero frame lag instead of starving on Meta.LaterType.IDLE.
     queue_geometry_sync() {
-        if (this.static_blur || !this.placement.ready || !this.is_visible()) {
+        if (this.static_blur || !this.is_visible()) {
             this.queue_update();
             return;
         }
@@ -332,6 +321,9 @@ export const PopupBlurSurface = class PopupBlurSurface {
             this.cancel_before_paint();
             if (!this.actor)
                 return;
+            // Everything is laid out by now, so a popup that has just opened
+            // gets its blur in this frame instead of the next one.
+            this.placement.ready = true;
             this.update();
             this.allocate_before_paint();
         });
@@ -344,11 +336,7 @@ export const PopupBlurSurface = class PopupBlurSurface {
         const { width, height } = this.placement;
         if (!this.blur_actor?.mapped || !(width > 0 && height > 0))
             return;
-        if (width !== this.painted?.width || height !== this.painted.height) {
-            const scale = this.blur_actor.get_resource_scale();
-            notePopupResize(Math.ceil(this.largest.width * scale), Math.ceil(this.largest.height * scale));
-            this.painted = { width, height };
-        }
+        notePopupResize();
         const box = new Clutter.ActorBox();
         box.init_rect(0, 0, width, height);
         this.blur_actor.allocate(box);

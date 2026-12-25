@@ -67,6 +67,8 @@ class Actor extends Emitter {
     }
     get mapped() { return this.visible && (!this.parent || this.parent.mapped); }
     get_parent() { return this.parent; }
+    get_previous_sibling() { return this.parent.children[this.parent.children.indexOf(this) - 1] ?? null; }
+    has_style_class_name(name) { return this.styles?.includes(name) ?? false; }
     get_children() { return [...this.children]; }
     contains(other) { return this === other || this.children.some(child => child.contains(other)); }
     add_child(child) { child.parent = this; this.children.push(child); }
@@ -80,6 +82,9 @@ class Actor extends Emitter {
     remove_constraint(constraint) { this.constraints = this.constraints.filter(c => c !== constraint); }
     set_clip(...clip) { this.clip = clip; }
     remove_clip() { this.clip = null; }
+    set_offscreen_redirect(redirect) { this.redirect = redirect; }
+    show() { this.visible = true; }
+    hide() { this.visible = false; }
 }
 
 // A sheet that follows its contents until a size is set, and hangs from its
@@ -103,6 +108,8 @@ class Box extends Actor {
 }
 
 class Pointer extends Actor {
+    _border = new Actor();
+    redirect = 'always';
     open() { this.visible = true; this.opacity = 255; this._muteInput = this._muteKeys = false; }
     close(animate, done) {
         if (!this.visible)
@@ -124,6 +131,7 @@ let lastTimer = 0;
 globalThis.global = {get_pointer: () => pointer, stage: {get_key_focus: () => focus}};
 globalThis.__SHEETS_TEST_MODULES__ = {
     'gi://Clutter': {
+        OffscreenRedirect: {ALWAYS: 'always', AUTOMATIC_FOR_OPACITY: 'automatic'},
         Actor, Timeline, Constraint: class {}, AnimationMode: {}, Clone: class extends Actor {},
     },
     'gi://GLib': {
@@ -203,6 +211,7 @@ const untouched = menu => {
     assert.deepEqual([menu.box.width, menu.box.height], menu.box.natural, `${menu.name} follows its contents`);
     const [child] = menu.box.children;
     assert.deepEqual([child.opacity, child.constraints.length, child.clip ?? null, child.handlers.length], [255, 0, null, 0], `${menu.name} contents`);
+    assert.equal(menu._boxPointer.redirect, 'always');
 };
 const settle = () => { for (let i = 0; i < 60; i++) frame(); };
 
@@ -223,6 +232,7 @@ test('one sheet gives way to the next in a single frame, at the same size', () =
         }
         assert.deepEqual([to._boxPointer.opacity, from._boxPointer.opacity], [255, 0]);
         assert.equal(to._boxPointer._muteInput, false);
+        assert.equal(to._boxPointer.redirect, 'automatic', 'no buffer to replace while it resizes');
         assert.deepEqual([to.box.width, to.box.height], from.box.natural);
         const [echo] = echoes();
         assert.equal(echo.children[0].source, from.box.children[0]);
@@ -333,6 +343,26 @@ test('without animations, or from another corner, the sheets just swap', () => {
     untouched(quick);
 });
 
+test('the sheets just swap over a blur that cannot resize with them', () => {
+    for (const followsResize of [undefined, true]) {
+        const {quick, clock} = setup();
+        const glass = new Actor({styles: ['bms-popup-blurred-widget'], followsResize});
+        uiGroup.add_child(glass);
+        uiGroup.set_child_above_sibling(glass, quick.actor);
+        assert.equal(clock.actor.get_previous_sibling(), glass);
+        quick.open(2);
+        settle();
+        clock.open(2);
+        while (clock._boxPointer.opacity === 1)
+            frame();
+        assert.deepEqual([clock.box.width, clock.box.height], (followsResize ? quick : clock).box.natural);
+        assert.equal(echoes().length, followsResize ? 1 : 0);
+        assert.equal(quick._boxPointer.visible, Boolean(followsResize));
+        settle();
+        untouched(clock);
+    }
+});
+
 test('crossing a button does not open its menu, stopping on it does', () => {
     const {manager, weather, quick, clock, other} = setup();
     clock.open(2);
@@ -365,11 +395,45 @@ test('crossing a button does not open its menu, stopping on it does', () => {
     focus = null;
     manager._changeMenu(other);
     assert.equal(manager.activeMenu, other);
+    // A menu opened in between does not give way to the button passed before it.
+    weather.open(2);
+    settle();
+    move(935);
+    manager._changeMenu(quick);
+    other.open(2);
+    poll();
+    poll();
+    assert.equal(manager.activeMenu, other);
+    assert.equal(timers.size, 0);
+});
+
+test('a sheet that was never seen goes without a trace', () => {
+    const {manager, weather, quick, other} = setup();
+    weather.open(2);
+    settle();
+    quick.open(2);
+    manager._changeMenu(other);
     // Quick Access had not been drawn yet: the sheet on screen is the one that
     // fades, as GNOME does it.
     assert.deepEqual([weather, quick].map(menu => menu._boxPointer.closedWith), [2, 0]);
     assert.deepEqual([weather, quick].map(menu => menu._boxPointer.visible), [false, false]);
     assert.equal(timers.size, 0);
+});
+
+test('a close() of another extension stays in place', () => {
+    const {quick, clock} = setup();
+    let closed = 0;
+    const {close} = quick._boxPointer;
+    const theirs = quick._boxPointer.close = function (...args) {
+        closed++;
+        close.apply(this, args);
+    };
+    quick.open(2);
+    settle();
+    clock.open(2);
+    settle();
+    assert.equal(quick._boxPointer.close, theirs);
+    assert.equal(closed, 1);
 });
 
 test('letting go of the menus part-way restores them', () => {
@@ -386,6 +450,7 @@ test('letting go of the menus part-way restores them', () => {
         for (const menu of menus) {
             assert.equal(Object.hasOwn(menu, 'open') || Object.hasOwn(menu, 'close'), false);
             assert.equal(menu.handlers.length, 0);
+            assert.equal(menu._boxPointer._border.visible, true);
             untouched(menu);
         }
         assert.equal(echoes().length, 0);

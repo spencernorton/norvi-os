@@ -1,3 +1,15 @@
+norvi-os (1.7.0) resolute; urgency=medium
+
+  * Move between weather, Quick Access and the clock at the right end of the
+    bar as one sheet that changes its contents and size.
+  * Show playback and microphone activity inside the Quick Access volume
+    tracks, and start their level meter without copying the Shell process.
+  * Let Settings discover optional Quick Access toggles and place them in any
+    order.
+  * Keep publishing the 1.5.0 window-glass component unchanged.
+
+ -- NorviTech <apt@globalentry.systems>  Fri, 25 Dec 2026 12:00:00 +0000
+
 norvi-os (1.6.6) resolute; urgency=medium
 
   * Preserve poster, album cover and video thumbnail proportions in the
