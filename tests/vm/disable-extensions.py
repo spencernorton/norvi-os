@@ -12,14 +12,16 @@ if Path("/sys/class/dmi/id/product_name").read_text().strip() != "Norvi Acceptan
 
 ACTIVE, INACTIVE, ERROR = 1, 2, 3
 interface = "org.gnome.Shell.Extensions"
+# Ask the Shell itself: the helper that owns the public name only passes the
+# question on and gives up after 25 seconds.
 proxy = Gio.DBusProxy.new_for_bus_sync(
-    Gio.BusType.SESSION, Gio.DBusProxyFlags.NONE, None, interface,
-    "/org/gnome/Shell/Extensions", interface, None,
+    Gio.BusType.SESSION, Gio.DBusProxyFlags.NONE, None, "org.gnome.Shell",
+    "/org/gnome/Shell", interface, None,
 )
 
 
 def states():
-    result = proxy.call_sync("ListExtensions", None, Gio.DBusCallFlags.NONE, 3000, None)
+    result = proxy.call_sync("ListExtensions", None, Gio.DBusCallFlags.NONE, 60000, None)
     return {uuid: int(info["state"]) for uuid, info in result.unpack()[0].items()}
 
 
@@ -35,7 +37,7 @@ disabled = settings.get_strv("disabled-extensions")
 if not settings.set_strv("disabled-extensions", disabled + sorted(active - set(disabled))):
     raise SystemExit("Could not set the disposable session's disabled extensions")
 Gio.Settings.sync()
-deadline = time.monotonic() + 15
+deadline = time.monotonic() + 60
 while True:
     current = states()
     pending = {uuid: current.get(uuid) for uuid in active if current.get(uuid) != INACTIVE}
