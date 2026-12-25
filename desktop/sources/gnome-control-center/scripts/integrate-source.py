@@ -63,7 +63,20 @@ def appearance_edits(source):
     wallpaper_start = text.index('          Adw.PreferencesGroup {\n            Box wallpaper_mount { orientation: vertical; }')
     wallpaper_end = text.index('\n          }', wallpaper_start) + len('\n          }')
     text = text[:wallpaper_end] + '\n\n' + accent_block + text[wallpaper_end:]
-    # One explicit scroll owner for Wallpaper, Accent, Style and OLED. Give
+    # Fast Blur belongs to the window-glass package and stays hidden without it.
+    style_end = group_block(text, 'Style')[1]
+    text = text[:style_end] + '''
+
+          Adw.PreferencesGroup fast_blur_group {
+            visible: false;
+
+            Adw.SwitchRow fast_blur_row {
+              title: _("Fast Blur");
+              subtitle: _("Draw window glass with less work, using modified system libraries. Takes effect the next time you log in.");
+              notify::active => $on_fast_blur_changed_cb(template);
+            }
+          }''' + text[style_end:]
+    # One explicit scroll owner for Wallpaper, Accent, Style, Fast Blur and OLED. Give
     # the photo overview more room than PreferencesPage's internal clamp.
     opening = '        child: Adw.PreferencesPage {'
     closing = '\n        };\n      };\n    };\n  };\n}'
@@ -148,6 +161,66 @@ cc_background_panel_class_init (CcBackgroundPanelClass *klass)
                         'cc_background_panel_dispose (GObject *object)\n{\n  CcBackgroundPanel *self = CC_BACKGROUND_PANEL (object);\n',
                         'cc_background_panel_dispose (GObject *object)\n{\n  CcBackgroundPanel *self = CC_BACKGROUND_PANEL (object);\n\n'
                         '  if (self->wallpaper_content) norvi_panel_content_cancel (self->wallpaper_content);\n', path)
+    text = replace_once(text, '  GtkWidget *oled_label;\n',
+                        '  GtkWidget *oled_label;\n  GtkWidget *fast_blur_group;\n  AdwSwitchRow *fast_blur_row;\n', path)
+    text = replace_once(text, '  gtk_widget_class_bind_template_child (widget_class, CcBackgroundPanel, oled_label);\n',
+                        '  gtk_widget_class_bind_template_child (widget_class, CcBackgroundPanel, oled_label);\n'
+                        '  gtk_widget_class_bind_template_child (widget_class, CcBackgroundPanel, fast_blur_group);\n'
+                        '  gtk_widget_class_bind_template_child (widget_class, CcBackgroundPanel, fast_blur_row);\n'
+                        '  gtk_widget_class_bind_template_callback (widget_class, on_fast_blur_changed_cb);\n', path)
+    text = replace_once(text, '  load_custom_css (self);\n}',
+                        '  load_custom_css (self);\n\n'
+                        '  adw_switch_row_set_active (self->fast_blur_row, fast_blur_enabled ());\n'
+                        '  gtk_widget_set_visible (self->fast_blur_group,\n'
+                        '                          g_file_test (FAST_BLUR_LIBRARY, G_FILE_TEST_EXISTS));\n}', path)
+    text = replace_once(text, 'static void\ncc_background_panel_set_property (', '''/* The window-glass package looks for this file when GNOME Shell starts. Version 1.5.0 has
+ * no private style library and does not know the file, so the switch needs that library. */
+#define FAST_BLUR_LIBRARY "/usr/lib/x86_64-linux-gnu/norvi-window-glass/libst-18.so"
+
+static char *
+fast_blur_file (void)
+{
+  return g_build_filename (g_get_user_config_dir (), "norvi-window-glass", "enable-native", NULL);
+}
+
+static gboolean
+fast_blur_enabled (void)
+{
+  g_autofree char *file = fast_blur_file ();
+
+  return g_file_test (file, G_FILE_TEST_EXISTS);
+}
+
+static void
+on_fast_blur_changed_cb (CcBackgroundPanel *self)
+{
+  gboolean enable = adw_switch_row_get_active (self->fast_blur_row);
+  g_autofree char *file = fast_blur_file ();
+  g_autofree char *dir = g_path_get_dirname (file);
+
+  if (enable == fast_blur_enabled ())
+    return;
+
+  if (enable)
+    {
+      g_mkdir_with_parents (dir, 0700);
+      g_file_set_contents (file, "", 0, NULL);
+    }
+  else
+    {
+      g_unlink (file);
+    }
+
+  /* Show what is stored if the file could not be written. */
+  if (enable != fast_blur_enabled ())
+    {
+      g_warning ("Could not change %s", file);
+      adw_switch_row_set_active (self->fast_blur_row, !enable);
+    }
+}
+
+static void
+cc_background_panel_set_property (''', path)
     edits[path] = text
     return edits
 

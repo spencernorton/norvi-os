@@ -17,6 +17,10 @@ Each source script verifies the SHA-256 digests of the Ubuntu input files and pr
 
 The Settings build publishes a separate `native-icon-manager-candidate` artifact for the Icons service. It includes the package, the Debian source descriptor and native source archive together in `source.tar.gz`, and a checksum manifest. Extract the source bundle and use `dpkg-source -x icon-manager_2.0.0.dsc` to rebuild it. Installing the package makes its session service available on demand and enables background maintenance for customized icons. Maintenance can repair launchers and restore an application's icon when it ships new artwork.
 
+## Fast Blur
+
+**Settings → Appearance → Fast Blur** creates or removes `~/.config/norvi-window-glass/enable-native`. The [window-glass package](../window-glass/native/README.md) reads it at the next login. The switch is hidden unless a window-glass package that knows the file is installed.
+
 ## AI Access
 
 In a desktop built with this Settings pair, open **Settings → AI Access** below Apps or run `gnome-control-center ai-access`. It works without an account, a hosted model, a background agent or a separate test environment.

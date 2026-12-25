@@ -54,11 +54,11 @@ On a disposable Ubuntu 26.04 system with the [build dependencies](../desktop/sou
 
 ## Clock panel and Quick Access packages
 
-Desktop release 1.5.1 ships the all-architecture metapackage and the independent clock-panel package; release 1.6.0 adds the independent Quick Access package. They build from the tagged source archive with `dpkg-buildpackage -A -us -uc`. Releases after 1.5.0 do not rebuild window glass: the upgrade test uses the published 1.5.0 window-glass package alongside the all-architecture packages.
+Desktop release 1.5.1 ships the all-architecture metapackage and the independent clock-panel package; release 1.6.0 adds the independent Quick Access package. They build from the tagged source archive with `dpkg-buildpackage -A -us -uc`. Releases 1.5.1 to 1.7.0 left out window glass. From 1.8.0 every release includes it again.
 
 ## Rebuild the window-glass packages
 
-Desktop release 1.5.0 includes the all-architecture metapackage, the
+Desktop releases 1.5.0 and from 1.8.0 include the all-architecture packages, the
 amd64 window-glass component, the tagged project source, and the original
 Ubuntu Mutter and Blur my Shell sources. On an amd64 Ubuntu 26.04 build host
 with the Debian build dependencies installed, verify and restore the complete
@@ -71,6 +71,9 @@ cd source
 python3 -I desktop/window-glass/source-inputs.py unpack ../upstream-source.tar.gz
 scripts/build.sh ../dist
 ```
+
+A release fails if Ubuntu's current Mutter or GNOME Shell differs from the versions the
+private libraries support. Rebuild them for the new version first.
 
 The source lock records the upstream revision and digest for each input. The
 build uses the Debian changelog timestamp and runs offline after restoring those inputs. The pull request workflow

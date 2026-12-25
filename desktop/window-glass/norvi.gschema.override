@@ -1,0 +1,3 @@
+# Lock Screen Suite draws the lock screen. Both replace the same two GNOME Shell functions.
+[org.gnome.shell.extensions.blur-my-shell.lockscreen]
+blur=false

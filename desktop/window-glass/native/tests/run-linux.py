@@ -43,7 +43,7 @@ with tempfile.TemporaryDirectory() as temp:
     bus.write_text('<busconfig><type>session</type><apparmor mode="disabled"/><listen>unix:tmpdir=/tmp</listen>'
         '<standard_session_servicedirs/><policy context="default"><allow send_destination="*"/>'
         '<allow eavesdrop="true"/><allow own="*"/></policy></busconfig>')
-    for name, expect in [('base', 'native'), ('ubuntu-update', 'stock'), ('user-disabled', 'stock'),
+    for name, expect in [('base', 'native'), ('ubuntu-update', 'stock'), ('not-enabled', 'stock'),
                          ('earlier-crash', 'stock'),
                          ('user-tunables', 'stock'), ('unqualified-library', 'stock'),
                          ('missing-payload', 'stock'), ('missing-cogl', 'stock'),
@@ -60,8 +60,8 @@ with tempfile.TemporaryDirectory() as temp:
         shutil.copy2(TEST / 'extension.js', ext)
         (ext / 'metadata.json').write_text(json.dumps(dict(uuid=ext.name,
             name='Native loader test', description='Test fixture', **{'shell-version': ['50']})))
-        if name == 'user-disabled':
-            flag = home / '.config/norvi-window-glass/disable-native'
+        if name != 'not-enabled':
+            flag = home / '.config/norvi-window-glass/enable-native'
             flag.parent.mkdir(parents=True)
             flag.touch()
         status.write_text(original.replace('Version: 50.1-0ubuntu2.6\n',

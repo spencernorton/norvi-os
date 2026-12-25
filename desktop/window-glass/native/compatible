@@ -12,10 +12,11 @@ SHELL = '/usr/bin/gnome-shell'
 PRIVATE = Path('/usr/lib/x86_64-linux-gnu/norvi-window-glass')
 DATA = Path('/usr/share/norvi-window-glass/native')
 MUTTER = '50.1-0ubuntu2.6'
-SHELL_VERSION = '50.1-0ubuntu1.5'
-PACKAGES = {'libmutter-18-0:amd64': MUTTER, 'gir1.2-mutter-18:amd64': MUTTER,
-            'gnome-shell': SHELL_VERSION, 'gnome-shell-common': SHELL_VERSION}
-UBUNTU_MANIFEST = '7280ee7f48608ce46044cce4b59e2aa654006b0a99ea32d867598aefcf884b6a'
+MUTTER_PACKAGES = ('libmutter-18-0:amd64', 'gir1.2-mutter-18:amd64')
+SHELL_PACKAGES = ('gnome-shell', 'gnome-shell-common')
+# The digest of Ubuntu's file list for each supported GNOME Shell. 1.6 only changes overview scripts.
+SHELLS = {'50.1-0ubuntu1.5': '7280ee7f48608ce46044cce4b59e2aa654006b0a99ea32d867598aefcf884b6a',
+          '50.1-0ubuntu1.6': '32c526b94beb47d8ce4531cc59a09f889926645c24e58b2cd8853f4f16d00a94'}
 PAYLOAD_PATHS = {str(PRIVATE / name) for name in ('loader-audit.so', 'libmutter-18.so.0',
                                                   'libmutter-clutter-18.so.0', 'libmutter-cogl-18.so.0',
                                                   'libst-18.so')}
@@ -47,7 +48,7 @@ def qualifies():
     if 'security.capability' in os.listxattr(SHELL):
         return False
     config = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config')
-    if (config / 'norvi-window-glass/disable-native').exists():
+    if not (config / 'norvi-window-glass/enable-native').exists():
         return False
     state = Path(os.environ.get('XDG_STATE_HOME') or Path.home() / '.local/state')
     crashed = state / 'norvi-window-glass/crashed-boot'
@@ -60,11 +61,14 @@ def qualifies():
         return False
     result = subprocess.run(
         ['/usr/bin/dpkg-query', '-W', '-f', '${binary:Package} ${db:Status-Status} ${Version}\\n',
-         *PACKAGES], capture_output=True, text=True, timeout=3, check=True)
+         *MUTTER_PACKAGES, *SHELL_PACKAGES], capture_output=True, text=True, timeout=3, check=True)
     rows = [line.split() for line in result.stdout.splitlines()]
-    if {name: version for name, status, version in rows if status == 'installed'} != PACKAGES:
+    installed = {name: version for name, status, version in rows if status == 'installed'}
+    shell = installed.get('gnome-shell')
+    if shell not in SHELLS or installed != {**dict.fromkeys(MUTTER_PACKAGES, MUTTER),
+                                            **dict.fromkeys(SHELL_PACKAGES, shell)}:
         return False
-    return matches(DATA / 'ubuntu.sha256', checksum=UBUNTU_MANIFEST) and matches(
+    return matches(DATA / f'ubuntu-{shell}.sha256', checksum=SHELLS[shell]) and matches(
         DATA / 'payload.sha256', paths=PAYLOAD_PATHS)
 
 

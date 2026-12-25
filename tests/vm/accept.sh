@@ -108,11 +108,15 @@ multiarch=$(python3 -c 'import sysconfig; print(sysconfig.get_config_var("MULTIA
 GI_TYPELIB_PATH="/usr/lib/$multiarch/mutter-18"
 export GI_TYPELIB_PATH
 if dpkg-query -W -f='${db:Status-Status}' norvi-window-glass 2>/dev/null | grep -qx installed; then
-    for profile in fresh upgrade optout; do
+    for profile in fresh upgrade optin; do
         runuser -u demo -- env NORVI_GLASS_TEST_PROFILE="$profile" bash source/tests/vm/session.sh
         cp evidence/shell.log "evidence/shell-glass-$profile.log"
     done
-    grep -q 'NORVI-LOADER checked stock' evidence/shell-glass-optout.log
+    grep -q 'NORVI-LOADER checked stock' evidence/shell-glass-fresh.log
+    # Otherwise a harness that lags behind the package would pass without ever loading its libraries.
+    if sha256sum --check --quiet "source/desktop/window-glass/native/ubuntu-$(dpkg-query -W -f='${Version}' gnome-shell).sha256"; then
+        grep -q 'NORVI-LOADER checked native' evidence/shell-glass-optin.log
+    fi
 else
     runuser -u demo -- bash source/tests/vm/session.sh
 fi

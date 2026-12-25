@@ -250,6 +250,8 @@ To enable window glass from a terminal, run the following command.
 gnome-extensions enable blur-my-shell@aunetx
 ```
 
+To draw it with less work, turn on [Fast Blur](docs/OPERATIONS.md#fast-blur) in Settings.
+
 ### Apply the boot, login and per-user GTK styling
 
 The packaged engine renders window backdrops. To apply the NorviOS GTK glass

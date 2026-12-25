@@ -54,7 +54,7 @@ def install(binary, shell, stage):
         for relative, source in {
             'usr/libexec/norvi-window-glass/compatible': HERE / 'compatible',
             'usr/lib/systemd/user-generators/norvi-window-glass': HERE / 'generator',
-            DATA / 'ubuntu.sha256': HERE / 'ubuntu.sha256',
+            **{DATA / item.name: item for item in HERE.glob('ubuntu-*.sha256')},
             'usr/share/doc/norvi-window-glass/mutter-copyright':
                 extracted / 'usr/share/doc/libmutter-18-0/copyright',
             'usr/share/doc/norvi-window-glass/gnome-shell-copyright': shell / 'debian/copyright',
