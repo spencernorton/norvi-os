@@ -10,7 +10,7 @@ All notable changes to NorviOS are documented here.
 
 - Keep Fast Blur working across the coming GNOME Shell update: the libraries match Ubuntu's Mutter 50.1-0ubuntu2.6 with GNOME Shell 50.1-0ubuntu1.5 and 50.1-0ubuntu1.6. A release now fails if Ubuntu has moved on to versions they do not support.
 
-- Leave the lock screen to Lock Screen Suite. Blur my Shell changed the same background, and which of the two won depended on the order they started in. Its own lock-screen blur is now off by default.
+- Leave the lock screen to Lock Screen Suite. Blur my Shell changed the same background, and which of the two won depended on the order they started in. Its own lock-screen blur is now off by default. A personal copy of Blur my Shell keeps its own default.
 
 - Include window glass in every desktop release again.
 

@@ -132,11 +132,17 @@ Turn the switch off, or remove the file, and sign in again to return to Ubuntu's
 grep -c norvi-window-glass /proc/$(pgrep -xo -u "$USER" gnome-shell)/maps
 ```
 
+If the desktop does not come up with Fast Blur on, press Ctrl+Alt+F3, sign in on the text console, run this command and restart the computer.
+
+```sh
+rm ~/.config/norvi-window-glass/enable-native
+```
+
 Up to version 1.5.0 the libraries were on by default and `~/.config/norvi-window-glass/disable-native` turned them off. That file no longer has an effect.
 
 ### Lock screen
 
-Blur my Shell no longer blurs the lock screen by default, because Lock Screen Suite draws it. Without Lock Screen Suite, turn on **Lockscreen blur** in the Blur my Shell preferences.
+Blur my Shell no longer blurs the lock screen by default, because Lock Screen Suite draws it. Without Lock Screen Suite, turn on **Lockscreen blur** in the Blur my Shell preferences. A personal copy of Blur my Shell in your home folder keeps its own default, which is on. Turn it off there if you use Lock Screen Suite.
 
 ### Removal
 

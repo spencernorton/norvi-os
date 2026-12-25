@@ -113,6 +113,10 @@ if dpkg-query -W -f='${db:Status-Status}' norvi-window-glass 2>/dev/null | grep 
         cp evidence/shell.log "evidence/shell-glass-$profile.log"
     done
     grep -q 'NORVI-LOADER checked stock' evidence/shell-glass-fresh.log
+    # Otherwise a harness that lags behind the package would pass without ever loading its libraries.
+    if sha256sum --check --quiet "source/desktop/window-glass/native/ubuntu-$(dpkg-query -W -f='${Version}' gnome-shell).sha256"; then
+        grep -q 'NORVI-LOADER checked native' evidence/shell-glass-optin.log
+    fi
 else
     runuser -u demo -- bash source/tests/vm/session.sh
 fi
