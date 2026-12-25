@@ -270,7 +270,7 @@ export class Sheets {
             this._replace(menu, 'open', open => animate => this._open(menu, open, animate)),
             this._replace(menu, 'close', close => animate => this._close(menu, close, animate)),
         ];
-        this._menus.set(menu, {undo, resize: null});
+        this._menus.set(menu, {undo, resize: null, prepared: false});
         // The canvas for a menu's arrow is drawn and uploaded again whenever
         // the size changes. These sheets have no arrow, so it is empty.
         menu._boxPointer._border.hide();
@@ -410,7 +410,10 @@ export class Sheets {
         pointer.opacity = 1;
         pointer._muteInput = true;
         // The frame that is about to be drawn lays it out, the next can show it.
-        let frames = 2;
+        // Window glass 1.5.0 needs one more for a menu that was never open.
+        const entry = this._menus.get(menu);
+        let frames = entry.prepared ? 2 : 3;
+        entry.prepared = true;
         swap.clock = Clutter.Timeline.new_for_actor(pointer, 1000);
         swap.clock.set_repeat_count(-1);
         swap.clock.connect('new-frame', () => {
