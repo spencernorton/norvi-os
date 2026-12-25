@@ -82,7 +82,6 @@ they are, so nothing on this page is a mystery.
 | The blur behind menus and windows, with rounded corners | [Blur my Shell](https://github.com/aunetx/blur-my-shell) and [gnome-rounded-blur](https://github.com/spencernorton/gnome-rounded-blur) | The removable `norvi-window-glass` package integrates Blur my Shell v76 with the [rounded blur renderer](https://github.com/kancko/gnome-rounded-blur) |
 | Named workspaces on the left of the top bar | [Workspace Bar](https://github.com/spencernorton/workspace-bar) | NorviTech, *published* |
 | The top bar that turns transparent over the desktop, at an opacity measured from the wallpaper | [Transparent Top Bar (Auto)](https://github.com/spencernorton/transparent-top-bar) | NorviTech fork of [Transparent Top Bar](https://github.com/lamarios/gnome-shell-extension-transparent-top-bar), *published* |
-| The weather in the top bar and its forecast panel | GEweather | NorviTech fork of [SimpleWeather](https://github.com/romanlefler/SimpleWeather) |
 | Calendar, playback and notification history along the right edge | Norvi Clock Panel | Included in the NorviOS desktop packages |
 | The clock on the right of the top bar | Move Clock | [Third-party](https://extensions.gnome.org/extension/2/move-clock/), unchanged |
 | Sound, Bluetooth, Night Light and Do Not Disturb in a sheet opened from beside the clock | Norvi Quick Access | Included in the NorviOS desktop packages; replaces [Power Only Quick Settings](https://github.com/spencernorton/power-only-quicksettings) |
@@ -99,7 +98,6 @@ they are, so nothing on this page is a mystery.
 </p>
 
 <p align="center">
-  <img alt="The weather panel open from the top bar: current conditions, a seven-day forecast and details, on a blurred rounded menu, with its data sources credited." src="docs/screenshots/weather.png" width="445">
   <img alt="The system menu open from the power button: volume, network, power mode, dark style and do not disturb, on the same blurred rounded material." src="docs/screenshots/quick-settings.png" width="445">
 </p>
 
@@ -132,15 +130,20 @@ The [native Settings sources](desktop/sources/README.md#ai-access) also include 
    curl -fsSL https://apt.norvitech.com/setup.sh | sudo sh
    ```
 
-2. Install the metapackage from the stable archive:
+2. Install Ubuntu's waiting updates, then the metapackage from the stable
+   archive. APT can leave out a recommended component without saying so when
+   that component needs one of those updates.
 
    ```bash
+   sudo apt update
+   sudo apt upgrade
    sudo apt install norvi-os
    ```
 
-   The stable archive includes the metapackage and most of its components.
-   XDock, Wallpaper Suite and Timecrate are currently in the signed candidate
-   channel. For the full desktop, add that channel alongside stable first:
+   Stable has the dock, the workspace bar, the top bar, the lock screen, the
+   wallpapers and the apps. Window glass, Quick Access and the clock panel are
+   still being tested in the signed candidate channel. For the full desktop,
+   add that channel alongside stable first:
 
    ```bash
    sudo sed 's/^Suites: resolute$/Suites: resolute-candidate/' \
@@ -163,10 +166,21 @@ The [native Settings sources](desktop/sources/README.md#ai-access) also include 
    The package includes Blur my Shell v76 under its original extension ID. It
    preserves existing settings. A customized per-user extension keeps precedence.
 
-GNOME loads the updated extensions at the next sign-in. Existing profiles
-keep their enabled extensions. On a fresh profile, open **Extensions** and
-enable the components you want. If you choose XDock, turn off Ubuntu Dock
-so that a single dock handles the launcher and its keyboard shortcuts.
+Sign out and back in once, so that GNOME finds the new extensions. They stay
+off until you turn them on, and an existing profile keeps its own choice. The
+following commands turn on the desktop that stable provides. XDock takes the
+place of Ubuntu's dock.
+
+```bash
+gnome-extensions disable "$(gnome-extensions list | grep ubuntu-dock)"
+gnome-extensions enable xdock@spencercnorton.github.io
+gnome-extensions enable workspace-bar@spencercnorton.github.io
+gnome-extensions enable transparent-top-bar@spencercnorton.github.io
+gnome-extensions enable lock-screen-suite@spencercnorton.github.io
+gnome-extensions enable wallpaper-suite@spencercnorton.github.io
+gnome-extensions enable xnote-placement@spencercnorton.github.io
+```
+
 Enable **Norvi Notifications** to open the panel from the top-bar clock or by resting the pointer in the upper-right corner. Supported music and video players appear between the calendar and notification history. Posters and covers keep their original proportions. Playback controls sit below the title. When several players are active, select the app name beside the controls to switch players. To install or enable the panel separately, use the following commands.
 
 ```bash
@@ -214,7 +228,7 @@ gsettings set org.gnome.shell.extensions.norvi-quick-access device-names "{'Anal
 gsettings set org.gnome.shell.extensions.norvi-quick-access hidden-devices "['Digital Output (S/PDIF) – USB Audio']"
 ```
 
-To keep another top-bar item, such as the weather, in the group at the right
+To keep another top-bar item in the group at the right
 end, put its status area name, usually its extension UUID, ahead of
 `quickSettings` in `trailing-items`.
 Its menu then opens in the clock panel's column, and moving the pointer along
@@ -267,7 +281,8 @@ sudo ./uninstall.sh
 sudo apt remove norvi-os       # then sudo apt autoremove takes the components it pulled in
 ```
 
-NorviOS has only been tested on Ubuntu 26.04 LTS with GNOME 50 on Wayland.
+NorviOS has only been tested on Ubuntu 26.04 LTS with GNOME 50 on Wayland. The
+packages are for 64-bit PCs (amd64); there are none for ARM.
 
 ## Documentation
 

@@ -1,0 +1,35 @@
+# Ubuntu can replace Mutter or GNOME Shell on any day. Once a day this runs the
+# whole suite against Ubuntu's current packages. It also opens an issue when
+# Ubuntu publishes or starts testing a version that window glass does not know.
+name: Daily check against Ubuntu
+on:
+  schedule:
+    - cron: '41 9 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  suite:
+    uses: ./.github/workflows/ci.yml
+  versions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: List Ubuntu's versions, with the ones it is testing
+        run: |
+          docker run --rm ubuntu:26.04@sha256:da6fc2be547864451aa253836dd926da33623312df4a9a243e35dc877c378a78 sh -ec '
+            sed -i "s/^Suites: resolute /Suites: resolute resolute-proposed /" /etc/apt/sources.list.d/ubuntu.sources
+            apt-get update -qq
+            apt-cache policy | grep -q a=resolute-proposed
+            apt-cache madison libmutter-18-0 gnome-shell' > versions.txt
+          cat versions.txt
+      - name: Report a version that window glass does not support
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/report-ubuntu-versions.sh versions.txt
