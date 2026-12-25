@@ -1,4 +1,4 @@
-gnome-control-center (1:50.3-0ubuntu0.3+norvi0.21) resolute; urgency=medium
+gnome-control-center (1:50.3-0ubuntu0.3+norvi0.20.1) resolute; urgency=medium
 
   * Add Fast Blur to Appearance. It turns on the window-glass package's own
     compositor libraries for the next login and is hidden without them.
