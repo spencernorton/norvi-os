@@ -63,7 +63,7 @@ jobs:
         run: |
           for module in desktop/quick-access/*.js; do node --input-type=module --check < "$module"; done
           glib-compile-schemas --strict --dry-run desktop/quick-access/schemas
-          node --test desktop/quick-access/tests/*.test.mjs
+          node --test desktop/quick-access/tests/*.test.mjs desktop/clock-panel/tests/*.test.mjs
       - name: GTK stylesheets parse
         run: |
           python3 desktop/check_gtk_css.py

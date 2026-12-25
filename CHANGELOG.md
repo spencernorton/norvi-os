@@ -4,6 +4,12 @@ All notable changes to NorviOS are documented here.
 
 ## Unreleased
 
+- Notifications still leave the list after their time when the screen was locked in between. Locking stopped their timers for good. The time now starts again at the unlock, so nothing disappears before you have seen it.
+
+- Turning off Norvi Notifications no longer undoes a change that another extension made to GNOME's notifications in the meantime.
+
+- Uninstalling the branding brings back the login logo and boot splash you had chosen yourself. It used to restore Ubuntu's.
+
 - Bring back Online Accounts and Sharing in the native Settings package. Version 0.20 left both out. The build now stops if it would drop any of Ubuntu's panels.
 
 - Build Icon Manager 2.0.0 for the native Icons panel in Settings. When an application ships new artwork during a launcher edit, the custom icon stays in place for review.
