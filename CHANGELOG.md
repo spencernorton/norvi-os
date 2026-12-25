@@ -8,11 +8,11 @@ All notable changes to NorviOS are documented here.
 
 - Build Icon Manager 2.0.0 for the native Icons panel in Settings. When an application ships new artwork during a launcher edit, the custom icon stays in place for review.
 
-- Move between weather, Quick Access and the clock at the right end of the bar as one sheet. The open sheet stays up while the next one is laid out, then takes its size and contents, so the desktop no longer flashes through on the way. A pointer that only crosses a button no longer opens its menu. The neighbouring sheets open in the clock panel's column too, and the audio level helper starts once the sheet is still. With animations turned off the sheets swap at once.
-
 - Size popup blur in the frame it moves. It trailed a resizing popup by one frame, which left a strip of clear background at its edge.
 
 - Keep the blur textures of a popup while it resizes. They were replaced several times on the way, and the desktop later stopped for up to a quarter of a second while the graphics driver freed them.
+
+- Blur a popup in the first frame that shows it. One that opened again got its blur a frame later.
 
 - Fewer short freezes on NVIDIA graphics while other programs start, stop or use the GPU: for each frame it draws, the desktop no longer makes two driver calls that can wait for those programs. Fullscreen games and videos that are shown directly on the monitor work as before. This needs the native window-glass libraries to be active.
 
@@ -24,21 +24,23 @@ All notable changes to NorviOS are documented here.
 
 - Go back to Ubuntu's own libraries until the next restart if GNOME Shell crashes with the native window-glass ones, so a crash at sign-in cannot repeat at every attempt.
 
-- Open Quick Access without a 40 ms pause while audio plays: starting its level meter no longer copies the whole Shell process.
-
 - Sign in about 30 ms faster: the window-glass start-up hook no longer starts Python when there is no personal copy of Blur my Shell to prepare.
 
 - Package the matching Settings program, data and sources together for testing. AI Access checks the installed Helios observer and its initialization files before reading live activity.
 
 - Add AI Access to the native Settings source package. It shows local session status, supported terminal clients and a searchable list of tools without changing app permissions.
 
-- Show playback and microphone activity inside the filled volume tracks while Quick Access is open. Both highlights rise smoothly and fade more gradually between readings. The microphone indicator stays on during silence. Reduced motion keeps both tracks still.
-
-- Let Settings discover optional Quick Access toggles and place them alongside the three built-in toggles in any order. Existing layouts keep their order until edited.
-
 - Sync dynamic popup blur surfaces before paint on allocation and size changes and skip descendant transition scans on full-geometry popups, so resizing popups keeps the blur locked to the menu frame by frame.
 
 - Prepare native Settings 0.20 for Ubuntu 26.04. Install the program and data together. AI Access can show live turns with Helios 0.131.0. Apps continue to handle permission requests.
+
+## 1.7.0 — 2026-12-25
+
+- Move between weather, Quick Access and the clock at the right end of the bar as one sheet. The open sheet stays up while the next one is laid out, then takes its size and contents, so the desktop no longer flashes through on the way. A pointer that only crosses a button no longer opens its menu. The neighbouring sheets open in the clock panel's column too, and the audio level helper starts once the sheet is still. With animations turned off the sheets swap at once.
+- Open Quick Access without a 40 ms pause while audio plays: starting its level meter no longer copies the whole Shell process.
+- Show playback and microphone activity inside the filled volume tracks while Quick Access is open. Both highlights rise smoothly and fade more gradually between readings. The microphone indicator stays on during silence. Reduced motion keeps both tracks still.
+- Let Settings discover optional Quick Access toggles and place them alongside the three built-in toggles in any order. Existing layouts keep their order until edited.
+- Keep publishing the 1.5.0 window-glass component unchanged.
 
 ## 1.6.6 — 2026-12-20
 
