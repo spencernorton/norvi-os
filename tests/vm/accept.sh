@@ -93,6 +93,10 @@ if grep -Fxq 'gnome-shell-extension-norvi-quick-access' <<< "$recommends"; then
     gsettings list-keys org.gnome.shell.extensions.norvi-quick-access | grep -Fxq output-devices
 fi
 test ! -s evidence/dpkg-verify.txt
+if grep -Fxq 'lock-screen-suite-login' <<< "$recommends"; then
+    # The guest has one account, so there is nothing to choose.
+    test "$(lock-screen-suite-login-account)" = demo
+fi
 systemctl start gdm3
 systemctl is-active --quiet gdm3
 for _ in $(seq 30); do
@@ -101,6 +105,14 @@ for _ in $(seq 30); do
 done
 pgrep -f 'gnome-shell --mode=gdm' > evidence/greeter-pids.txt || fail 'GDM did not launch its GNOME greeter'
 systemctl status gdm3 --no-pager > evidence/gdm-status.txt
+if grep -Fxq 'lock-screen-suite-login' <<< "$recommends"; then
+    grep -aFq lock-screen-suite-login@spencercnorton.github.io /var/lib/gdm3/greeter-dconf-defaults
+    sleep 5
+    journalctl -b --no-pager > evidence/greeter-journal.txt
+    if grep -F '[lock-screen-suite-login]' evidence/greeter-journal.txt; then
+        fail 'the login screen reported an error'
+    fi
+fi
 curl -fLsS 'https://github.com/aunetx/blur-my-shell/releases/download/v76/blur-my-shell%40aunetx.shell-extension.zip' -o blur-my-shell.zip
 printf '%s\n' 'fff4deaf74d384171241e2242c4034b4c2acbc9c516264d29ddbd34f7737da0e  blur-my-shell.zip' | sha256sum -c -
 chown demo:demo evidence

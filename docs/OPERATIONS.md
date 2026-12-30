@@ -30,8 +30,8 @@ sudo apt install norvi-os                                  # the metapackage: co
 
 ```
 
-Window glass, Quick Access and the clock panel are in the signed candidate
-channel. Follow the [full desktop install instructions](../README.md#install)
+Window glass, Quick Access, the clock panel and the login screen are in the
+signed candidate channel. Follow the [full desktop install instructions](../README.md#install)
 to use it.
 
 `norvi-os` pins no versions: each component updates on its own through apt
@@ -75,6 +75,7 @@ manage blur separately.
 |---|---|
 | Boot splash | Plymouth alternative and generated initramfs |
 | Greeter logo | Debian's greeter customization conffile |
+| Login screen | The `lock-screen-suite-login` package and `lock-screen-suite-login-account`. A setting in the conffile above wins over the package |
 | About logos | Local package diversions, preserving original files |
 | GTK glass | Per-user GTK3 and GTK4 stylesheets |
 | Background blur | The user's Blur my Shell settings |

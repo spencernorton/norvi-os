@@ -4,6 +4,10 @@ All notable changes to NorviOS are documented here.
 
 ## Unreleased
 
+## 1.9.0 — 2026-12-30
+
+- Make the login screen part of the desktop. It shows the wallpapers, the clock and the weather of the lock screen, and with one account on the computer no name or picture before you press a key. It comes as `lock-screen-suite-login`, which `norvi-os` now recommends; `sudo apt remove lock-screen-suite-login` brings Ubuntu's login screen back.
+
 ## 1.8.0 — 2026-12-25
 
 - Add **Fast Blur** to Settings → Appearance. It turns on the modified compositor libraries that come with window glass, from the next login. They are now off unless you turn them on, also after an update from 1.5.0. Glass looks the same without them and takes more processor time.

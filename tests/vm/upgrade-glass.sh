@@ -42,6 +42,7 @@ apt-get update -qq
 apt-cache policy norvi-os norvi-window-glass gnome-rounded-blur gnome-shell-extension-workspace-bar gnome-shell-extension-xdock > evidence/upgrade-policy.txt
 LC_ALL=C apt -s upgrade > evidence/default-upgrade.txt 2>&1
 grep -Eq '^Inst norvi-window-glass(:amd64)? ' evidence/default-upgrade.txt
+grep -Eq '^Inst lock-screen-suite-login ' evidence/default-upgrade.txt
 if [ -s clock-panel.deb ]; then
     grep -Eq '^Inst gnome-shell-extension-norvi-notifications(:[a-z0-9-]+)? ' evidence/default-upgrade.txt
 fi
@@ -49,6 +50,9 @@ if [ -s quick-access.deb ]; then
     grep -Eq '^Inst gnome-shell-extension-norvi-quick-access(:[a-z0-9-]+)? ' evidence/default-upgrade.txt
 fi
 
+# The upgrade above brings the login screen from the candidate channel. The next one has
+# only the packages above, and APT holds back a desktop whose new recommendation it lacks.
+apt-get install -y -t resolute-candidate lock-screen-suite-login
 # Apply the same upgrade policy to the producer's candidates in this guest.
 # The full simulation above includes all configured Ubuntu and Norvi sources.
 mkdir -p "$key/empty-sources.d"

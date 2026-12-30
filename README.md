@@ -85,7 +85,7 @@ they are, so nothing on this page is a mystery.
 | Calendar, playback and notification history along the right edge | Norvi Clock Panel | Included in the NorviOS desktop packages |
 | The clock on the right of the top bar | Move Clock | [Third-party](https://extensions.gnome.org/extension/2/move-clock/), unchanged |
 | Sound, Bluetooth, Night Light and Do Not Disturb in a sheet opened from beside the clock | Norvi Quick Access | Included in the NorviOS desktop packages; replaces [Power Only Quick Settings](https://github.com/spencernorton/power-only-quicksettings) |
-| The large clock and weather on the lock screen | [Lock Screen Suite](https://github.com/spencernorton/lock-screen-suite) | NorviTech, *published* |
+| The large clock and weather on the lock screen, and the login screen that looks like it | [Lock Screen Suite](https://github.com/spencernorton/lock-screen-suite) | NorviTech, *published* |
 | Per-monitor wallpapers and rotation | [Wallpaper Suite](https://github.com/spencernorton/wallpaper-suite) | NorviTech, *published* |
 | Sticky notes that come back where you left them | [XNote](https://github.com/spencernorton/xnote) and [XNote Placement](https://github.com/spencernorton/xnote-placement) | NorviTech, *published* |
 
@@ -141,9 +141,9 @@ The [native Settings sources](desktop/sources/README.md#ai-access) also include 
    ```
 
    Stable has the dock, the workspace bar, the top bar, the lock screen, the
-   wallpapers and the apps. Window glass, Quick Access and the clock panel are
-   still being tested in the signed candidate channel. For the full desktop,
-   add that channel alongside stable first:
+   wallpapers and the apps. Window glass, Quick Access, the clock panel and the
+   login screen are still being tested in the signed candidate channel. For the
+   full desktop, add that channel alongside stable first:
 
    ```bash
    sudo sed 's/^Suites: resolute$/Suites: resolute-candidate/' \
@@ -154,9 +154,10 @@ The [native Settings sources](desktop/sources/README.md#ai-access) also include 
 
    `norvi-os` is a metapackage. It recommends the desktop components and apps —
    XDock, gnome-rounded-blur, Workspace Bar, Transparent Top Bar (Auto), Norvi
-   Quick Access, Lock Screen Suite, Wallpaper Suite, XNote with XNote
-   Placement, SnipSnap, Timecrate and the window-glass engine — and suggests
-   Helios. Each component updates independently and can be removed individually.
+   Quick Access, Lock Screen Suite with its login screen, Wallpaper Suite,
+   XNote with XNote Placement, SnipSnap, Timecrate and the window-glass engine —
+   and suggests Helios. Each component updates independently and can be removed
+   individually.
 
 3. When your channel offers desktop release 1.5.0, update an existing amd64
    desktop with `sudo apt update` and `sudo apt upgrade`. With recommendations
@@ -180,6 +181,17 @@ gnome-extensions enable lock-screen-suite@spencercnorton.github.io
 gnome-extensions enable wallpaper-suite@spencercnorton.github.io
 gnome-extensions enable xnote-placement@spencercnorton.github.io
 ```
+
+The login screen needs no command. With one account on the computer, it shows
+that account's lock screen from the next start. With several, choose one:
+
+```bash
+sudo lock-screen-suite-login-account alice
+```
+
+The clock, the weather and the wallpaper of that account are then visible to
+everybody before signing in. `sudo apt remove lock-screen-suite-login` brings
+Ubuntu's login screen back.
 
 Enable **Norvi Notifications** to open the panel from the top-bar clock or by resting the pointer in the upper-right corner. Supported music and video players appear between the calendar and notification history. Posters and covers keep their original proportions. Playback controls sit below the title. When several players are active, select the app name beside the controls to switch players. To install or enable the panel separately, use the following commands.
 

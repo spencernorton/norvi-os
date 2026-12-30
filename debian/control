@@ -136,6 +136,7 @@ Recommends:
  norvi-window-glass,
  gnome-rounded-blur (>= 2.0.0),
  gnome-shell-extension-lock-screen-suite,
+ lock-screen-suite-login,
  gnome-shell-extension-norvi-notifications,
  gnome-shell-extension-norvi-quick-access,
  gnome-shell-extension-transparent-top-bar,
@@ -151,17 +152,17 @@ Suggests:
 Description: NorviOS desktop components and apps for Ubuntu
  Installs the NorviOS desktop for GNOME 50 on Ubuntu 26.04 from the NorviTech
  APT repository: the dock, the workspace bar, the transparent top bar, rounded
- blur, the Quick Access system menu, the lock screen and wallpaper extensions,
- XNote sticky notes with their placement extension, SnipSnap screenshots and
- the Timecrate backup app.
+ blur, the Quick Access system menu, the lock screen and a login screen that
+ looks like it, the wallpaper extension, XNote sticky notes with their placement
+ extension, SnipSnap screenshots and the Timecrate backup app.
  .
  The components are recommended rather than required, so any one of them can
  be removed without removing this package, and no version is pinned: each
  component updates on its own. It depends on norvi-archive-keyring, which
  keeps the repository source and its signing key current.
  .
- The boot and login styling and the per-user glass theme can be applied
- from the NorviOS source using the instructions on the homepage.
+ The boot splash, the logo on the login screen and the per-user glass theme can
+ be applied from the NorviOS source using the instructions on the homepage.
 
 Package: norvi-window-glass
 Architecture: amd64
