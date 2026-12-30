@@ -1,3 +1,10 @@
+norvi-os (1.9.0) resolute; urgency=medium
+
+  * Recommend lock-screen-suite-login: the login screen shows the wallpapers,
+    clock and weather of the lock screen.
+
+ -- NorviTech <apt@globalentry.systems>  Wed, 30 Dec 2026 19:00:00 +0000
+
 norvi-os (1.8.0) resolute; urgency=medium
 
   * Release window glass again. Popup blur keeps up with a popup that opens or
