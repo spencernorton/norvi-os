@@ -200,6 +200,7 @@ Description: Sound, Bluetooth and display toggles beside the GNOME clock
  Replaces the top-bar system menu with a button to the left of the clock.
  It opens GNOME's own Quick Settings as a sheet in the clock panel's column:
  output and microphone volume with their devices first, then Bluetooth,
- Night Light and Do Not Disturb. Toggles added by other extensions can be
+ Night Light and Do Not Disturb. Battery, Wi-Fi and brightness appear on
+ computers that have them. Toggles added by other extensions can be
  kept, and the sound menus can be limited to chosen devices. Application
  tray icons stay to the left of the clock group.

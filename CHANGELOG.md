@@ -4,6 +4,10 @@ All notable changes to NorviOS are documented here.
 
 ## Unreleased
 
+- Show battery, Wi-Fi and brightness in Quick Access on computers that have them, and the battery and network status in the top bar. They were missing on every laptop. A new `hidden-controls` setting leaves one out. Computers without that hardware look the same as before, and so do computers without a battery whose sheet was arranged by hand without Wi-Fi while they are connected by cable.
+
+- Turning Quick Access off no longer leaves tiles for missing hardware, such as a mobile modem, in GNOME's menu, and Settings no longer offers them.
+
 ## 1.8.0 — 2026-12-25
 
 - Add **Fast Blur** to Settings → Appearance. It turns on the modified compositor libraries that come with window glass, from the next login. They are now off unless you turn them on, also after an update from 1.5.0. Glass looks the same without them and takes more processor time.

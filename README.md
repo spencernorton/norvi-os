@@ -191,7 +191,9 @@ gnome-extensions enable norvi-notifications@norvi.local
 Enable **Norvi Quick Access** for a single button to the left of the clock in
 place of the status icons. It opens GNOME's Quick Settings in the clock
 panel's column: output and microphone volume with their devices, then
-Bluetooth, Night Light and Do Not Disturb. A dot on the button shows when a
+Bluetooth, Night Light and Do Not Disturb. A computer with a battery, a Wi-Fi
+adapter or an adjustable built-in screen also gets those controls in the sheet,
+and its battery and network status next to the button. A dot on the button shows when a
 microphone, camera or screen share is in use. It replaces Power Only Quick
 Settings, so turn that off.
 
@@ -218,6 +220,13 @@ The command line also accepts the original titles of optional toggles.
 gsettings set org.gnome.shell.extensions.norvi-quick-access output-devices "['Analog Output – USB Audio']"
 gsettings set org.gnome.shell.extensions.norvi-quick-access input-devices "['Input 1 Mic – USB Audio']"
 gsettings set org.gnome.shell.extensions.norvi-quick-access extra-toggles "['Game Mode']"
+```
+
+To leave out a control for hardware the computer has, name it: `battery`,
+`wifi` or `brightness`. An empty list shows them all.
+
+```bash
+gsettings set org.gnome.shell.extensions.norvi-quick-access hidden-controls "['wifi']"
 ```
 
 To rename a device, map its name in the sound menu, or part of it, to the name

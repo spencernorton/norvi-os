@@ -64,6 +64,10 @@ jobs:
           for module in desktop/quick-access/*.js; do node --input-type=module --check < "$module"; done
           glib-compile-schemas --strict --dry-run desktop/quick-access/schemas
           node --test desktop/quick-access/tests/*.test.mjs desktop/clock-panel/tests/*.test.mjs
+      - name: Quick Access with and without a battery, Wi-Fi and a backlight
+        run: |
+          apt-get install -y -qq --no-install-recommends dbus-daemon libglib2.0-bin python3-dbusmock yaru-theme-gnome-shell
+          python3 -I desktop/quick-access/tests/hardware/run.py --jobs 2
       - name: GTK stylesheets parse
         run: |
           python3 desktop/check_gtk_css.py
