@@ -627,7 +627,7 @@ function createEnv(hardware = {}) {
     qsMenu.addItem(dnd, 1);
     qsMenu.addItem(bgApps, 2);
 
-    wifi._visible = !!hardware.wifi && hardware.client !== false;
+    wifi._visible = !!hardware.wifi || hardware.client === false;
     brightness._visible = !!hardware.backlight;
     powerToggle._visible = !!hardware.battery;
 
@@ -1456,13 +1456,43 @@ test('settling a computer without Wi-Fi never closes an open sheet', async () =>
     const {env, hidden, stop} = await startWith({client: false}, ARRANGED);
     env.qsMenu.open();
     env.qs._network._client = env.nmClient;
-    env.wifi.notify('visible');
+    env.wifi.visible = false;
     env.flush();
     assert.equal(env.qsMenu.isOpen, true);
     assert.deepEqual(hidden(), []);
     env.qsMenu.close();
     env.flush();
     assert.deepEqual(hidden(), []);
+    stop({sameHardware: false});
+});
+
+test('no network icon before NetworkManager has answered', async () => {
+    const {env, bar, stop} = await startWith({client: false});
+    assert.deepEqual(bar(), []);
+    env.qs._network._client = env.nmClient;
+    env.wifi.visible = false;
+    env.flush();
+    assert.deepEqual(bar(), []);
+    stop({sameHardware: false});
+});
+
+test('a sheet that opens just before a rebuild for Wi-Fi stays open', async () => {
+    const {env, ext, shown, stop} = await startWith({wifi: true, connected: 'ethernet'}, ARRANGED);
+    env.calls.splice(0)[0](null, null); // no answer from UPower, so Wi-Fi stays
+    await new Promise(resolve => setImmediate(resolve));
+    ext._flushSync(); // the rebuild is queued now
+    env.qsMenu.open();
+    env.flush();
+    assert.equal(env.qsMenu.isOpen, true);
+    assert.ok(!shown().includes('wifi'));
+    env.qsMenu.close();
+    env.flush();
+    assert.ok(shown().includes('wifi'));
+    // A changed setting still applies at once.
+    env.qsMenu.open();
+    env.settings.set_strv('hidden-controls', ['wifi']);
+    env.flush();
+    assert.ok(!shown().includes('wifi'));
     stop();
 });
 
@@ -1472,7 +1502,6 @@ test('NetworkManager answering late still gives Wi-Fi its place', async () => {
             'hidden-controls': ['wifi']});
     assert.deepEqual(shown(), [...SOUND, ...BUILT_IN]);
     env.qs._network._client = env.nmClient;
-    env.wifi.visible = true;
     env.wifi.title = 'Wi-Fi';
     env.wifi.notify('title');
     env.flush();

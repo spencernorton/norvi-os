@@ -51,6 +51,18 @@ const commands = {
     async state() {
         const qs = Main.panel.statusArea.quickSettings;
         const {menu} = qs;
+        // Quick Access has to start and finish its one-time check of Wi-Fi, and
+        // the bar has to stop moving.
+        const quickAccess = Main.extensionManager.lookup(QUICK_ACCESS).stateObj;
+        const busy = () => !quickAccess._setupDone || quickAccess._reloadId ||
+            quickAccess._wifiPending && quickAccess._wifi?.visible;
+        for (let i = 0, last = null; i < 60; i++) {
+            const now = JSON.stringify(tree(Main.panel));
+            if (!busy() && now === last && !now.includes('NaN'))
+                break;
+            last = now;
+            await wait(150);
+        }
         const bar = {
             glyphFirst: !!qs.get_first_child()?.has_style_class_name?.('norvi-qa-glyph'),
             network: qs._network.mapped,
@@ -114,6 +126,7 @@ const commands = {
     },
     // GNOME's own order of indicators and tiles, to compare before and after.
     async layout() {
+        await wait(1000); // UPower's answer
         const qs = Main.panel.statusArea.quickSettings;
         const named = (actor, name) => `${name ?? actor.constructor.name}${actor.visible ? '' : ' (hidden)'}`;
         const name = actor => named(actor, Object.keys(qs).find(key => qs[key] === actor));
@@ -152,6 +165,11 @@ export default class Probe extends Extension {
 
     _poll() {
         const file = `${DIR}/command`;
+        // Quick Settings loads in steps, and then asks NetworkManager. On a slow
+        // machine that takes longer than the start of the Shell.
+        const qs = Main.panel.statusArea.quickSettings;
+        if (!qs?._backgroundApps || !qs._network._client)
+            return;
         if (this._busy || Main.layoutManager._startingUp || !GLib.file_test(file, GLib.FileTest.EXISTS))
             return;
         const [, bytes] = GLib.file_get_contents(file);

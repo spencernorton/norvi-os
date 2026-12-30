@@ -202,17 +202,26 @@ export default class NorviQuickAccess extends Extension {
         if (this._reloadId)
             GLib.Source.remove(this._reloadId);
         this._reloadId = 0;
+        this._reloadNow = false;
         this._settings?.disconnectObject(this);
         this._settings?.reset('available-toggles');
         this._settings = null;
         this._teardown();
     }
 
-    _queueReload() {
+    // A rebuild closes the sheet. One that can wait leaves an open sheet alone;
+    // closing it checks the hardware again.
+    _queueReload(canWait = false) {
+        if (!canWait)
+            this._reloadNow = true;
         if (this._reloadId)
             return;
         this._reloadId = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
             this._reloadId = 0;
+            const wait = !this._reloadNow && this._menu?.isOpen;
+            this._reloadNow = false;
+            if (wait)
+                return GLib.SOURCE_REMOVE;
             this._teardown();
             this._start();
             return GLib.SOURCE_REMOVE;
@@ -884,8 +893,7 @@ export default class NorviQuickAccess extends Extension {
         // The tile's title, which an entry in extra-toggles must match, arrives
         // with the network service.
         if (this._wifi && this._wifiHidden() !== this._wifiLeftOut) {
-            if (!this._menu.isOpen)
-                this._queueReload();
+            this._queueReload(true);
             return;
         }
         this._applyTitle(this._items.wifi);
@@ -998,8 +1006,9 @@ export default class NorviQuickAccess extends Extension {
     // that hardware the button stays exactly as it is.
     _syncBar() {
         const qs = this._qs;
+        // The tile counts as visible until NetworkManager has answered.
         const wanted = [
-            this._items.wifi?.visible ? qs._network : null,
+            this._items.wifi?.visible && qs._network._client ? qs._network : null,
             this._items.battery ? qs._system : null,
         ].filter(Boolean);
         const shown = [...this._barHomes.keys()];
