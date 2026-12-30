@@ -28,6 +28,9 @@
 /* ---- bar button ---- */
 #panel .panel-button .norvi-qa-glyph { padding: 0; }
 #panel .panel-button .norvi-qa-glyph .system-status-icon { padding: 0; margin: 0; }
+/* battery and network status, on computers that have a battery or Wi-Fi */
+#panel .panel-button .norvi-qa-bar { spacing: 12px; }
+#panel .panel-button .norvi-qa-bar .panel-status-indicators-box { padding: 0; margin: 0; spacing: 6px; }
 .norvi-qa-privacy-dot {
     width: 7px;
     height: 7px;

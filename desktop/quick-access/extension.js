@@ -5,6 +5,8 @@
 // is rebuilt: every native item and service stays alive, so toggles that other
 // extensions add through addExternalIndicator() keep working. Items outside
 // the Quick Access set are only hidden, and disable() puts everything back.
+// Battery, Wi-Fi and brightness are part of the set on computers that have
+// them, unless the hidden-controls setting leaves them out.
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -41,6 +43,7 @@ const SOUND_KEYS = new Set([
     'device-names',
 ]);
 const MAX_IGNORED_STREAMS = 512;
+const WIFI_CONNECTION = '802-11-wireless';
 // Start the level meter's helper once the sheet has stopped moving, so it never
 // costs a frame on the way in and moving on to the next sheet starts nothing.
 const METER_DELAY_MS = 300;
@@ -157,10 +160,21 @@ function streamGTypeName(stream) {
     return stream?.constructor?.$gtype?.name ?? null;
 }
 
+// Clutter shows a hidden actor again when it gets a new parent, so a tile
+// for missing hardware would appear. Move it and keep it as it was.
+function reparent(actor, add) {
+    const {visible} = actor;
+    actor.get_parent()?.remove_child(actor);
+    add(actor);
+    if (actor.visible !== visible)
+        actor.visible = visible;
+}
+
 export default class NorviQuickAccess extends Extension {
     enable() {
         this._settings = this.getSettings();
         this._writingKnown = false;
+        this._wifiReviewed = false;
         // known-devices is only the list a settings page shows; sound keys
         // update the sliders and labels in place without a full reload.
         this._settings.connectObject('changed', (_settings, key) => {
@@ -171,6 +185,10 @@ export default class NorviQuickAccess extends Extension {
                     this._known = this._settings.get_value('known-devices').deepUnpack();
                 return;
             }
+            // our own note about Wi-Fi, already applied
+            if (key === 'hidden-controls' &&
+                this._settings.get_strv(key).join() === this._hiddenControls?.join())
+                return;
             if (SOUND_KEYS.has(key) && this._setupDone && !this._reloadId) {
                 this._queueSync({settings: true, outSlider: true, inSlider: true, devices: true});
                 return;
@@ -256,16 +274,23 @@ export default class NorviQuickAccess extends Extension {
         this._layout = s.get_strv('toggle-layout');
         this._titles = s.get_value('toggle-titles').deepUnpack();
         this._trailingKeys = s.get_strv('trailing-items');
+        this._hiddenControls = s.get_strv('hidden-controls');
     }
 
     _setup() {
         const qs = this._qs;
         this._readSettings();
+        this._power = qs._system?.quickSettingsItems?.[0]?.powerToggle ?? null;
+        this._wifi = qs._network?._wirelessToggle ?? null;
         this._menu = qs.menu;
         this._grid = qs.menu._grid;
         this._placeholder = this._grid.layout_manager?._overlay ?? null;
         this._parked = new Map();
         this._renamed = new Map();
+        this._barHomes = new Map();
+        this._bar = null;
+        this._startWifiReview();
+        this._wifiLeftOut = this._wifiHidden();
         this._overrides = [];
         this._sliderSyncs = {};
         this._pendingSync = {
@@ -275,6 +300,7 @@ export default class NorviQuickAccess extends Extension {
             privacy: false,
             devices: false,
             catalog: false,
+            hardware: false,
         };
         this._syncLaterId = 0;
         this._ignoredStreamIds = new Set();
@@ -310,6 +336,10 @@ export default class NorviQuickAccess extends Extension {
         this._items = {
             outSlider: qs._volumeOutput.quickSettingsItems[0],
             inSlider: qs._volumeInput.quickSettingsItems[0],
+            brightness: this._hiddenControls.includes('brightness')
+                ? null : qs._brightness?.quickSettingsItems?.[0] ?? null,
+            battery: null, // see _syncBattery
+            wifi: this._wifiLeftOut ? null : this._wifi,
             bluetooth: qs._bluetooth?.quickSettingsItems?.[0] ?? null,
             nightLight: qs._nightLight?.quickSettingsItems?.[0] ?? null,
             dnd: qs._doNotDisturb?.quickSettingsItems?.[0] ?? null,
@@ -373,6 +403,20 @@ export default class NorviQuickAccess extends Extension {
             this._queuePark();
         }, this);
         this._styleSubmenus();
+        // Shell destroys both at logout, before the last refresh runs.
+        this._power?.connectObject(
+            'notify::visible', () => this._queueSync({hardware: true}),
+            'destroy', () => {
+                this._power = this._items.battery = null;
+            }, this);
+        this._wifi?.connectObject(
+            'notify::visible', () => this._queueSync({hardware: true, catalog: true}),
+            'notify::title', () => this._queueSync({hardware: true, catalog: true}),
+            'destroy', () => {
+                this._renamed.delete(this._wifi);
+                this._wifi = this._items.wifi = null;
+            }, this);
+        this._syncHardware();
 
         this._control = getMixerControl();
         this._control.connectObject(
@@ -408,6 +452,9 @@ export default class NorviQuickAccess extends Extension {
                 this._place(this._menu);
             } else {
                 this._stopActivity();
+                // Nothing announces a computer without Wi-Fi, and a rebuild that
+                // came up while the sheet was open has waited for this.
+                this._queueSync({hardware: true});
             }
         }, this);
         global.display.connectObject('workareas-changed', () => {
@@ -519,8 +566,8 @@ export default class NorviQuickAccess extends Extension {
         const pending = this._pendingSync;
         if (!pending)
             return;
-        const {settings, outSlider, inSlider, privacy, devices, catalog} = pending;
-        if (!settings && !outSlider && !inSlider && !privacy && !devices && !catalog)
+        const {settings, outSlider, inSlider, privacy, devices, catalog, hardware} = pending;
+        if (!settings && !outSlider && !inSlider && !privacy && !devices && !catalog && !hardware)
             return;
         pending.settings = false;
         pending.outSlider = false;
@@ -528,7 +575,10 @@ export default class NorviQuickAccess extends Extension {
         pending.privacy = false;
         pending.devices = false;
         pending.catalog = false;
+        pending.hardware = false;
 
+        if (hardware)
+            this._syncHardware();
         if (catalog)
             this._publishToggles();
         if (settings)
@@ -823,6 +873,181 @@ export default class NorviQuickAccess extends Extension {
         });
     }
 
+    // -------------------------------------------------------------- hardware
+
+    // GNOME's own items already know whether their hardware is there: the
+    // power button shows only with a battery or UPS, the Wi-Fi tile only with
+    // an adapter and the brightness slider only with a backlight. Follow them,
+    // so a control is missing only without its hardware or when
+    // hidden-controls names it.
+    _syncHardware() {
+        // The tile's title, which an entry in extra-toggles must match, arrives
+        // with the network service.
+        if (this._wifi && this._wifiHidden() !== this._wifiLeftOut) {
+            if (!this._menu.isOpen)
+                this._queueReload();
+            return;
+        }
+        this._applyTitle(this._items.wifi);
+        this._syncBattery();
+        this._order();
+        this._syncBar();
+        this._reviewWifi().catch(error => console.warn('[norvi-quick-access]', error.message));
+    }
+
+    _titleOf(toggle) {
+        return this._renamed.get(toggle) ?? toggle?.title;
+    }
+
+    // An entry in extra-toggles asks for the tile, so it wins.
+    _wifiHidden() {
+        return (this._wifiPending || this._hiddenControls.includes('wifi')) &&
+            !this._extraTitles.includes(this._titleOf(this._wifi));
+    }
+
+    // Before hidden-controls existed, Wi-Fi was offered as an optional toggle.
+    // Someone who arranged the sheet by hand without it, on a computer with no
+    // battery that is connected some other way, chose to leave it out. Record
+    // that once, so an update does not change their desktop. Everybody
+    // else gets the empty list, and later edits never bring this up again.
+    _startWifiReview() {
+        const unset = this._settings.get_user_value('hidden-controls') === null;
+        const arranged = this._layout.length > 0 || this._extraTitles.length > 0;
+        this._wifiPending = unset && arranged && !!this._wifi && !this._wifiReviewed;
+        if (unset && !arranged)
+            this._settings.set_strv('hidden-controls', []);
+    }
+
+    async _reviewWifi() {
+        const client = this._qs._network?._client;
+        if (!this._wifiPending || !this._wifi || !client || this._reviewCancel)
+            return;
+        if (!this._wifi.visible) {
+            if (client.networking_enabled) // no adapter, so nothing was left out
+                this._finishWifiReview([]);
+            return;
+        }
+        const cancel = this._reviewCancel = new Gio.Cancellable();
+        const battery = await this._hasBattery(cancel);
+        if (cancel.is_cancelled())
+            return;
+        this._reviewCancel = null;
+        const connected = !!client.get_primary_connection();
+        const wifiInUse = client.get_active_connections()
+            .some(connection => connection.get_connection_type() === WIFI_CONNECTION);
+        const wanted = this._extraTitles.includes(this._titleOf(this._wifi));
+        if (battery === false && connected && !wifiInUse && !wanted)
+            this._finishWifiReview(['wifi']);
+        else
+            // Offline, show Wi-Fi for now and decide at the next start.
+            this._finishWifiReview(connected || battery ? [] : null);
+    }
+
+    _finishWifiReview(hidden) {
+        this._wifiPending = false;
+        this._wifiReviewed = true;
+        if (hidden) {
+            this._hiddenControls = hidden;
+            this._settings.set_strv('hidden-controls', hidden);
+        }
+        this._queueSync({hardware: true});
+    }
+
+    // Ask UPower itself: the power button cannot tell "no battery" from "not
+    // known yet". Null means there is no answer.
+    _hasBattery(cancel) {
+        return new Promise(resolve => {
+            Gio.DBus.system.call('org.freedesktop.UPower',
+                '/org/freedesktop/UPower/devices/DisplayDevice',
+                'org.freedesktop.DBus.Properties', 'Get',
+                new GLib.Variant('(ss)', ['org.freedesktop.UPower.Device', 'IsPresent']),
+                null, Gio.DBusCallFlags.NONE, -1, cancel, (bus, result) => {
+                    try {
+                        resolve(bus.call_finish(result).recursiveUnpack()[0]);
+                    } catch {
+                        resolve(null);
+                    }
+                });
+        });
+    }
+
+    // The battery button lives in GNOME's row of system buttons, which Quick
+    // Access leaves out. It becomes a tile while there is a battery.
+    _syncBattery() {
+        const shown = !!this._power?.visible && !this._hiddenControls.includes('battery');
+        if (shown === !!this._items.battery)
+            return;
+        if (!shown) {
+            this._returnBattery();
+            return;
+        }
+        this._items.battery = this._power;
+        this._powerHome = this._power.get_parent();
+        reparent(this._power, power => this._grid.add_child(power));
+    }
+
+    _returnBattery() {
+        if (!this._items.battery)
+            return;
+        this._items.battery = null;
+        reparent(this._power, power => this._powerHome.insert_child_at_index(power, 0));
+        this._powerHome = null;
+    }
+
+    // Put GNOME's own network and battery status before the button. Without
+    // that hardware the button stays exactly as it is.
+    _syncBar() {
+        const qs = this._qs;
+        const wanted = [
+            this._items.wifi?.visible ? qs._network : null,
+            this._items.battery ? qs._system : null,
+        ].filter(Boolean);
+        const shown = [...this._barHomes.keys()];
+        if (wanted.length === shown.length && wanted.every(indicator => shown.includes(indicator)))
+            return;
+        for (const indicator of shown.filter(actor => !wanted.includes(actor)))
+            this._returnIndicator(indicator);
+        if (!wanted.length) {
+            this._removeBar();
+            return;
+        }
+        if (!this._bar) {
+            this._bar = new St.BoxLayout({style_class: 'norvi-qa-bar'});
+            qs.remove_child(this._glyph);
+            this._bar.add_child(this._glyph);
+            // PanelMenu.ButtonBox lays out only its first child.
+            qs.insert_child_at_index(this._bar, 0);
+        }
+        for (const [i, indicator] of wanted.entries()) {
+            if (this._barHomes.has(indicator))
+                continue;
+            const siblings = qs._indicators.get_children();
+            this._barHomes.set(indicator, siblings[siblings.indexOf(indicator) + 1] ?? null);
+            reparent(indicator, () => this._bar.insert_child_at_index(indicator, i));
+        }
+    }
+
+    _returnIndicator(indicator) {
+        const box = this._qs._indicators;
+        const next = this._barHomes.get(indicator);
+        this._barHomes.delete(indicator);
+        reparent(indicator, () => {
+            if (next?.get_parent() === box)
+                box.insert_child_below(indicator, next);
+            else
+                box.add_child(indicator);
+        });
+    }
+
+    _removeBar() {
+        if (!this._bar)
+            return;
+        this._bar.remove_child(this._glyph);
+        this._bar.destroy();
+        this._bar = null;
+        this._qs.insert_child_at_index(this._glyph, 0);
+    }
+
     // ----------------------------------------------------------------- sheet
 
     _kept(child) {
@@ -830,7 +1055,10 @@ export default class NorviQuickAccess extends Extension {
     }
 
     _applyTitle(toggle) {
-        if (!toggle || this._renamed.has(toggle) || typeof toggle.title !== 'string')
+        if (!toggle || typeof toggle.title !== 'string')
+            return;
+        // GNOME writes Wi-Fi's own title again whenever its network changes.
+        if (this._renamed.has(toggle) && this._renamed.get(toggle) !== toggle.title)
             return;
         const title = Object.hasOwn(this._titles, toggle.title) && this._titles[toggle.title];
         if (!title)
@@ -858,10 +1086,10 @@ export default class NorviQuickAccess extends Extension {
     // Keep the catalog stable across reordering, renames and structural reloads.
     _publishToggles() {
         const icons = new Map();
-        for (const child of [...this._parked.keys(), ...this._extras]) {
-            if (!child.visible || this._parked.get(child) > 1)
+        for (const child of [...this._parked.keys(), ...this._extras, this._items.wifi]) {
+            if (!child?.visible || this._parked.get(child) > 1)
                 continue;
-            const title = this._renamed.get(child) ?? child.title;
+            const title = this._titleOf(child);
             if (typeof title !== 'string' || !title.trim())
                 continue;
             const icon = child.icon_name;
@@ -883,8 +1111,7 @@ export default class NorviQuickAccess extends Extension {
         const layout = this._grid.layout_manager;
         for (const child of this._strays()) {
             const span = layout.get_child_meta(this._grid, child)?.columnSpan ?? 1;
-            this._grid.remove_child(child);
-            this._holder.add_child(child);
+            reparent(child, () => this._holder.add_child(child));
             this._parked.set(child, span);
         }
         this._publishToggles();
@@ -947,9 +1174,11 @@ export default class NorviQuickAccess extends Extension {
             if (slot !== 'extra')
                 return builtins.get(slot);
             const title = titles[index++];
-            return this._extras.filter(actor => (this._renamed.get(actor) ?? actor.title) === title);
+            return [...this._extras, it.wifi].filter(actor => actor && this._titleOf(actor) === title);
         });
-        const sequence = [it.outSlider, it.inSlider, this._rule, ...toggles]
+        // Wi-Fi comes first unless extra-toggles gives it a place.
+        const wifi = toggles.includes(it.wifi) ? null : it.wifi;
+        const sequence = [it.outSlider, it.inSlider, it.brightness, this._rule, it.battery, wifi, ...toggles]
             .filter(actor => actor?.get_parent() === this._grid);
         const children = this._grid.get_children();
         const tail = children.slice(children.length - sequence.length);
@@ -961,7 +1190,7 @@ export default class NorviQuickAccess extends Extension {
 
     _styleSubmenus() {
         const it = this._items;
-        for (const item of [it.outSlider, it.inSlider, it.bluetooth])
+        for (const item of [it.outSlider, it.inSlider, it.brightness, it.wifi, it.bluetooth])
             item?.menu?.box?.add_style_class_name('norvi-qa-submenu');
     }
 
@@ -1220,13 +1449,23 @@ export default class NorviQuickAccess extends Extension {
         for (const indicator of this._privacy)
             indicator.disconnectObject(this);
         qs._indicators.disconnectObject(this);
+        this._reviewCancel?.cancel();
+        this._reviewCancel = null;
+        this._power?.disconnectObject(this);
+        this._wifi?.disconnectObject(this);
+
+        this._returnBattery();
+        this._qs = qs;
+        for (const indicator of [...this._barHomes.keys()])
+            this._returnIndicator(indicator);
+        this._removeBar();
+        this._qs = null;
 
         // Sheet contents: parked items return with their own visibility.
         const layout = this._grid.layout_manager;
         for (const [child, span] of this._parked) {
             child.disconnectObject(this);
-            this._holder.remove_child(child);
-            this._grid.add_child(child);
+            reparent(child, () => this._grid.add_child(child));
             layout.child_set_property(this._grid, child, 'column-span', span);
         }
         this._parked.clear();
@@ -1258,7 +1497,7 @@ export default class NorviQuickAccess extends Extension {
             toggle.title = title;
         this._renamed.clear();
         const it = this._items;
-        for (const item of [it.outSlider, it.inSlider, it.bluetooth, ...this._extras])
+        for (const item of [it.outSlider, it.inSlider, it.brightness, it.wifi, it.bluetooth, ...this._extras])
             item?.menu?.box?.remove_style_class_name('norvi-qa-submenu');
         this._rule.destroy();
         this._holder.destroy();

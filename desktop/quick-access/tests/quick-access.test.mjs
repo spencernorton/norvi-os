@@ -36,7 +36,9 @@ register(`data:text/javascript;base64,${Buffer.from(LOADER_SRC).toString('base64
 const EXT_DIR = new URL('../', import.meta.url);
 const EXT_URL = new URL('../extension.js', import.meta.url);
 
-function createEnv() {
+// hardware: {battery, wifi, backlight: is it there; connected: null, 'ethernet'
+// or 'wifi'; client: whether NetworkManager has answered}
+function createEnv(hardware = {}) {
     const counts = {
         getSourceOutputs: 0,
         lookupDevice: 0,
@@ -131,6 +133,7 @@ function createEnv() {
         Variant: class Variant {
             constructor(sig, val) { this._sig = sig; this._val = JSON.parse(JSON.stringify(val)); }
             equal(other) { return this._sig === other._sig && JSON.stringify(this._val) === JSON.stringify(other._val); }
+            recursiveUnpack() { return this._val; }
             deepUnpack() {
                 if (this._key === 'known-devices') counts.knownGet++;
                 return JSON.parse(JSON.stringify(this._val));
@@ -198,6 +201,7 @@ function createEnv() {
             this._constraints = p.constraints ? [p.constraints] : [];
             this._classes = new Set();
             this._visible = p.visible !== undefined ? Boolean(p.visible) : true;
+            this._showOnParent = this._visible;
             this._accessibleName = p.accessible_name ?? '';
             this._isMenuButton = Boolean(p._isMenuButton);
             this._destroyed = false;
@@ -213,8 +217,17 @@ function createEnv() {
             counts.visibleWrites++;
             if (this._visible === b) return;
             this._visible = b;
+            if (!this._parent) this._showOnParent = b;
             if (this._isMenuButton) counts.menuBtnFlips++;
             this.notify('visible');
+        }
+        // Clutter shows an actor that gets a parent, unless it was hidden before
+        // it had one.
+        _parented() {
+            if (this._showOnParent && !this._visible) {
+                this._visible = true;
+                this.notify('visible');
+            }
         }
         show() { this.visible = true; }
         hide() { this.visible = false; }
@@ -234,6 +247,7 @@ function createEnv() {
             if (c._parent) c._parent.remove_child(c);
             c._parent = this;
             this._children.push(c);
+            c._parented();
             this.emit('child-added', c);
         }
         remove_child(c) {
@@ -247,6 +261,7 @@ function createEnv() {
             if (c._parent) c._parent.remove_child(c);
             c._parent = this;
             this._children.splice(Math.min(idx, this._children.length), 0, c);
+            c._parented();
             this.emit('child-added', c);
         }
         insert_child_below(c, sib) {
@@ -254,6 +269,7 @@ function createEnv() {
             c._parent = this;
             const i = sib ? this._children.indexOf(sib) : 0;
             this._children.splice(i < 0 ? 0 : i, 0, c);
+            c._parented();
             this.emit('child-added', c);
         }
         insert_child_above(c, sib) {
@@ -261,6 +277,7 @@ function createEnv() {
             c._parent = this;
             const i = sib ? this._children.indexOf(sib) : this._children.length - 1;
             this._children.splice(i < 0 ? this._children.length : i + 1, 0, c);
+            c._parented();
             this.emit('child-added', c);
         }
         set_child_above_sibling(c, sib) {
@@ -316,7 +333,30 @@ function createEnv() {
         Button: class extends Actor {},
         ThemeContext: {get_for_stage: () => ({scale_factor: 1})},
     };
-    const Gio = {icon_new_for_string: s => ({uri: s})};
+    const Gio = {
+        icon_new_for_string: s => ({uri: s}),
+        DBusCallFlags: {NONE: 0},
+        Cancellable: class {
+            cancel() { this._cancelled = true; }
+            is_cancelled() { return !!this._cancelled; }
+        },
+        // UPower answers when the test says so.
+        DBus: {system: {
+            call(...args) { calls.push(args.at(-1)); },
+            call_finish(result) {
+                if (result === null)
+                    throw new Error('no such service');
+                return new GLib.Variant('(v)', [result]);
+            },
+        }},
+    };
+    const calls = [];
+    const answerUPower = async result => {
+        for (const callback of calls.splice(0))
+            callback(Gio.DBus.system, result);
+        await new Promise(resolve => setImmediate(resolve));
+        flush();
+    };
 
     class Settings extends Emitter {
         constructor() {
@@ -332,6 +372,7 @@ function createEnv() {
                 'hidden-devices': ['Digital Output (S/PDIF) – USB Audio'],
                 'known-devices': {},
                 'extra-toggles': ['Game Mode'],
+                'hidden-controls': [],
                 'toggle-layout': [],
                 'available-toggles': {},
                 'toggle-titles': {'Game Mode': 'Performance'},
@@ -351,6 +392,7 @@ function createEnv() {
             this.emit('changed', k);
         }
         set_strv(k, arr) { this._data[k] = [...arr]; this.emit('changed', k); }
+        get_user_value(k) { return Object.hasOwn(this._data, k) ? this.get_value(k) : null; }
         reset(k) { delete this._data[k]; this.emit('changed', k); }
         set_boolean(k, val) { this._data[k] = Boolean(val); this.emit('changed', k); }
     }
@@ -543,6 +585,22 @@ function createEnv() {
     const dnd = makeToggle('Do Not Disturb');
     const bgApps = makeToggle('Background Apps', true);
     const wired = makeToggle('Wired', true);
+    const wifi = makeToggle(hardware.client === false ? null : 'Wi-Fi', true);
+    const brightness = makeToggle(undefined, true);
+    const powerToggle = makeToggle('65%');
+    const systemRow = new Actor({_id: 'systemRow'});
+    const systemItem = new Actor({_id: 'systemItem'});
+    const lock = new Actor({_id: 'lock'});
+    for (const c of [powerToggle, lock]) systemRow.add_child(c);
+    systemItem.add_child(systemRow);
+    systemItem.powerToggle = powerToggle;
+    const active = {ethernet: '802-3-ethernet', wifi: '802-11-wireless'}[hardware.connected];
+    const connection = active ? {get_connection_type: () => active} : null;
+    const nmClient = {
+        networking_enabled: true,
+        get_primary_connection: () => connection,
+        get_active_connections: () => connection ? [connection] : [],
+    };
 
     const menuBox = new Actor({_id: 'menuBox'});
     menuBox.add_child(grid);
@@ -558,19 +616,36 @@ function createEnv() {
     qsMenu.open = () => { if (!qsMenu.isOpen) { qsMenu.isOpen = true; qsMenu.emit('open-state-changed', true); } };
     qsMenu.close = () => { if (qsMenu.isOpen) { qsMenu.isOpen = false; qsMenu.emit('open-state-changed', false); } };
 
+    qsMenu.addItem(systemItem, 2);
     qsMenu.addItem(outSlider, 2);
     qsMenu.addItem(inSlider, 2);
+    qsMenu.addItem(brightness, 2);
     qsMenu.addItem(wired, 1);
+    qsMenu.addItem(wifi, 1);
     qsMenu.addItem(bluetooth, 1);
     qsMenu.addItem(nightLight, 1);
     qsMenu.addItem(dnd, 1);
     qsMenu.addItem(bgApps, 2);
+
+    wifi._visible = !!hardware.wifi && hardware.client !== false;
+    brightness._visible = !!hardware.backlight;
+    powerToggle._visible = !!hardware.battery;
 
     const qs = new Actor({_id: 'qs', accessible_name: 'System'});
     qs.container = new Actor({_id: 'qsContainer'});
     qs.menu = qsMenu;
     qs._indicators = new Actor({_id: 'qsIndicators', visible: true});
     qs.add_child(qs._indicators);
+    qs._network = new Actor({_id: 'network'});
+    qs._network._wirelessToggle = wifi;
+    qs._network._client = hardware.client === false ? null : nmClient;
+    qs._network.quickSettingsItems = [wired, wifi];
+    qs._system = new Actor({_id: 'system'});
+    qs._system.quickSettingsItems = [systemItem];
+    qs._brightness = new Actor({_id: 'brightness'});
+    qs._brightness.quickSettingsItems = [brightness];
+    qs._darkMode = new Actor({_id: 'darkMode'});
+    for (const c of [qs._brightness, qs._network, qs._darkMode, qs._system]) qs._indicators.add_child(c);
     qs._backgroundApps = {quickSettingsItems: [bgApps]};
     qs._volumeOutput = {quickSettingsItems: [outSlider]};
     qs._volumeInput = {quickSettingsItems: [inSlider]};
@@ -661,6 +736,7 @@ function createEnv() {
     };
 
     return {
+        wifi, brightness, powerToggle, systemRow, answerUPower, nmClient, calls,
         counts, reset, flush, elapse, leaks, settings, control, qs, qsMenu, grid, rightBox, clockBox, motion, Gio,
         outSlider, inSlider, bluetooth, nightLight, dnd, bgApps, makeToggle, seedAudio,
         setTrack: v => { trackActors = v; },
@@ -683,7 +759,7 @@ test('configuration remains exclusively in Settings (no prefs.js, schema intact)
     const schema = readFileSync(new URL('schemas/org.gnome.shell.extensions.norvi-quick-access.gschema.xml', EXT_DIR), 'utf8');
     for (const key of ['output-devices', 'input-devices', 'bluetooth-outputs', 'device-names',
         'hidden-devices', 'known-devices', 'extra-toggles', 'toggle-layout', 'available-toggles',
-        'toggle-titles', 'trailing-items'])
+        'toggle-titles', 'trailing-items', 'hidden-controls'])
         assert.match(schema, new RegExp(`name="${key}"`));
 });
 
@@ -694,7 +770,7 @@ test('discover optional tiles, preserve original titles and honor slots for late
     const ext = new NorviQuickAccess();
     const s = env.settings;
     const catalog = () => s.get_value('available-toggles').deepUnpack();
-    const order = () => env.grid.get_children().map(c => c.title).filter(Boolean);
+    const order = () => env.grid.get_children().filter(c => c.visible).map(c => c.title).filter(Boolean);
     let writes = 0;
     s.connect('changed', (_s, key) => { if (key === 'available-toggles') writes++; });
     ext.enable();
@@ -935,7 +1011,7 @@ test('late stray tiles and extra toggles park and order once without redundant r
 
     assert.equal(extra.title, 'Performance');
     assert.equal(extra.menu.box.has_style_class_name('norvi-qa-submenu'), true);
-    assert.equal(env.counts.restacks <= 8, true, `expected <=8 restacks, got ${env.counts.restacks}`);
+    assert.equal(env.counts.restacks <= 10, true, `expected <=10 restacks, got ${env.counts.restacks}`);
 
     // Adding more strays once already ordered should produce zero restacks
     env.reset();
@@ -1194,4 +1270,221 @@ test('levels follow the open menu, motion setting, routes and mute without chang
     ext.disable();
     assert.ok(jobs[5].exited);
     assert.equal(env.leaks(ext).sigs, 0);
+});
+
+// ------------------------------------------------------------------ hardware
+
+const LAPTOP = {battery: true, wifi: true, backlight: true, connected: 'wifi'};
+const idsOf = actor => actor.get_children().map(child => `${child._id}${child._visible ? '' : ' (hidden)'}`);
+
+async function startWith(hardware, settings = {}) {
+    const env = createEnv(hardware);
+    env.seedAudio();
+    // The other tests start from a sheet with one optional toggle.
+    delete env.settings._data['hidden-controls'];
+    Object.assign(env.settings._data, {'extra-toggles': []}, settings);
+    const NorviQuickAccess = await loadExtension();
+    const ext = new NorviQuickAccess();
+    const before = {grid: idsOf(env.grid), indicators: idsOf(env.qs._indicators), row: idsOf(env.systemRow)};
+    env.setTrack(true);
+    ext.enable();
+    env.flush();
+    const shown = () => {
+        const names = new Map([[env.outSlider, 'output'], [env.inSlider, 'input'], [env.brightness, 'brightness'],
+            [env.powerToggle, 'battery'], [env.wifi, 'wifi'], [env.bluetooth, 'bluetooth'],
+            [env.nightLight, 'night-light'], [env.dnd, 'do-not-disturb']]);
+        return env.grid.get_children().filter(child => child.visible)
+            .map(child => names.get(child) ?? child.title).filter(Boolean);
+    };
+    const bar = () => {
+        const [first] = env.qs.get_children();
+        return first.has_style_class_name?.('norvi-qa-glyph') || first === ext._glyph
+            ? [] : first.get_children().slice(0, -1).map(child => child._id);
+    };
+    const hidden = () => env.settings._data['hidden-controls'];
+    const stop = ({sameHardware = true} = {}) => {
+        ext.disable();
+        if (sameHardware)
+            assert.deepEqual({grid: idsOf(env.grid), indicators: idsOf(env.qs._indicators), row: idsOf(env.systemRow)}, before);
+        assert.equal(env.qs._indicators.visible, true);
+        assert.deepEqual(env.leaks(ext), {timeouts: 0, idles: 0, laters: 0, sigs: 0, actors: 0});
+    };
+    return {env, ext, shown, bar, hidden, stop};
+}
+
+const SOUND = ['output', 'input'];
+const BUILT_IN = ['bluetooth', 'night-light', 'do-not-disturb'];
+const ARRANGED = {'extra-toggles': ['Wired'], 'toggle-layout': ['bluetooth', 'extra', 'night-light', 'do-not-disturb']};
+const ARRANGED_TILES = ['bluetooth', 'Wired', 'night-light', 'do-not-disturb'];
+
+test('each control follows its own hardware, in the sheet and in the bar', async () => {
+    for (const battery of [true, false]) {
+        for (const wifi of [true, false]) {
+            for (const backlight of [true, false]) {
+                const {env, shown, bar, hidden, stop} =
+                    await startWith({battery, wifi, backlight, connected: 'ethernet'});
+                assert.deepEqual(shown(), [...SOUND, ...backlight ? ['brightness'] : [],
+                    ...battery ? ['battery'] : [], ...wifi ? ['wifi'] : [], ...BUILT_IN]);
+                assert.deepEqual(bar(), [...wifi ? ['network'] : [], ...battery ? ['system'] : []]);
+                assert.equal(env.qs._indicators.visible, false);
+                assert.deepEqual(hidden(), []);
+                stop();
+            }
+        }
+    }
+});
+
+test('controls appear and leave while the desktop runs', async () => {
+    const {env, ext, shown, bar, stop} = await startWith({connected: 'ethernet'});
+    assert.equal(env.qs.get_children()[0], ext._glyph);
+    for (let i = 0; i < 2; i++) {
+        env.powerToggle.visible = env.wifi.visible = env.brightness.visible = true;
+        env.flush();
+        assert.deepEqual(shown(), [...SOUND, 'brightness', 'battery', 'wifi', ...BUILT_IN]);
+        assert.deepEqual(bar(), ['network', 'system']);
+        env.wifi.visible = false;
+        env.flush();
+        assert.deepEqual(bar(), ['system']);
+        env.powerToggle.visible = env.brightness.visible = false;
+        env.flush();
+        assert.deepEqual(shown(), [...SOUND, ...BUILT_IN]);
+        assert.deepEqual(bar(), []);
+        assert.equal(env.qs.get_children()[0], ext._glyph);
+        assert.deepEqual(idsOf(env.systemRow), ['toggle:65% (hidden)', 'lock']);
+    }
+    stop();
+});
+
+test('hidden-controls leaves out exactly what it names', async () => {
+    const {env, shown, bar, stop} = await startWith(LAPTOP);
+    const all = ['brightness', 'battery', 'wifi'];
+    const icons = {wifi: 'network', battery: 'system'};
+    for (const control of all) {
+        env.settings.set_strv('hidden-controls', [control]);
+        env.flush();
+        assert.deepEqual(shown(), [...SOUND, ...all.filter(name => name !== control), ...BUILT_IN]);
+        assert.deepEqual(bar(), ['network', 'system'].filter(icon => icon !== icons[control]));
+    }
+    env.settings.set_strv('hidden-controls', all);
+    env.flush();
+    assert.deepEqual(shown(), [...SOUND, ...BUILT_IN]);
+    assert.deepEqual(bar(), []);
+    // Asking for the tile brings it back, in the place it was given.
+    env.settings.set_strv('toggle-layout', ['bluetooth', 'night-light', 'extra', 'do-not-disturb']);
+    env.settings.set_strv('extra-toggles', ['Wi-Fi']);
+    env.flush();
+    assert.deepEqual(shown(), [...SOUND, 'bluetooth', 'night-light', 'wifi', 'do-not-disturb']);
+    assert.deepEqual(bar(), ['network']);
+    assert.ok('Wi-Fi' in env.settings._data['available-toggles']);
+    stop();
+});
+
+test('an arranged sheet on a wired desktop keeps its look, once and for all', async () => {
+    const {env, ext, shown, bar, hidden, stop} =
+        await startWith({wifi: true, connected: 'ethernet'}, ARRANGED);
+    const plain = () => {
+        assert.deepEqual(shown(), [...SOUND, ...ARRANGED_TILES]);
+        assert.deepEqual(bar(), []);
+        assert.equal(env.qs.get_children()[0], ext._glyph);
+    };
+    plain(); // also before UPower has answered
+    assert.equal(hidden(), undefined);
+    const glyph = ext._glyph;
+    await env.answerUPower(false);
+    plain();
+    assert.deepEqual(hidden(), ['wifi']);
+    assert.equal(ext._glyph, glyph, 'nothing was rebuilt');
+    // The user can bring it back, and it is never hidden again.
+    env.settings.set_strv('hidden-controls', []);
+    env.flush();
+    assert.ok(shown().includes('wifi'));
+    ext.disable();
+    ext.enable();
+    env.flush();
+    assert.equal(env.calls.length, 0);
+    assert.ok(shown().includes('wifi'));
+    stop();
+});
+
+test('an arranged sheet gains Wi-Fi when leaving it out was not clearly a choice', async () => {
+    for (const [hardware, answer, noted] of [
+        [{wifi: true, connected: 'ethernet'}, true, []], // docked laptop
+        [{wifi: true, connected: 'wifi'}, false, []], // online through Wi-Fi
+        [{wifi: true, connected: 'ethernet'}, null, []], // UPower gave no answer
+        [{wifi: true, connected: null}, false, undefined], // offline: decide next time
+    ]) {
+        const {env, shown, bar, hidden, stop} = await startWith(hardware, ARRANGED);
+        await env.answerUPower(answer);
+        assert.deepEqual(shown(), [...SOUND, 'wifi', ...ARRANGED_TILES]);
+        assert.deepEqual(bar(), ['network']);
+        assert.deepEqual(hidden(), noted);
+        assert.equal(env.calls.length, 0);
+        stop();
+    }
+});
+
+test('an adapter or a layout that comes later is not mistaken for a choice', async () => {
+    // Arranged on a computer without Wi-Fi; the adapter is plugged in later.
+    let run = await startWith({connected: 'ethernet'}, ARRANGED);
+    assert.deepEqual(run.hidden(), []);
+    run.env.wifi.visible = true;
+    run.env.flush();
+    assert.ok(run.shown().includes('wifi'));
+    run.stop({sameHardware: false});
+    // Arranged after Wi-Fi was already in the sheet.
+    run = await startWith({wifi: true, connected: 'ethernet'});
+    for (const [key, value] of Object.entries(ARRANGED))
+        run.env.settings.set_strv(key, value);
+    run.env.flush();
+    assert.deepEqual(run.shown(), [...SOUND, 'wifi', ...ARRANGED_TILES]);
+    assert.equal(run.env.calls.length, 0);
+    run.stop();
+});
+
+test('a renamed Wi-Fi tile keeps its name when GNOME writes the title again', async () => {
+    const {env, stop} = await startWith(LAPTOP, {'toggle-titles': {'Wi-Fi': 'Wireless'}});
+    assert.equal(env.wifi.title, 'Wireless');
+    env.wifi.title = 'Wi-Fi';
+    env.wifi.notify('title');
+    env.flush();
+    assert.equal(env.wifi.title, 'Wireless');
+    stop();
+    assert.equal(env.wifi.title, 'Wi-Fi');
+});
+
+test('settling a computer without Wi-Fi never closes an open sheet', async () => {
+    const {env, hidden, stop} = await startWith({client: false}, ARRANGED);
+    env.qsMenu.open();
+    env.qs._network._client = env.nmClient;
+    env.wifi.notify('visible');
+    env.flush();
+    assert.equal(env.qsMenu.isOpen, true);
+    assert.deepEqual(hidden(), []);
+    env.qsMenu.close();
+    env.flush();
+    assert.deepEqual(hidden(), []);
+    stop();
+});
+
+test('NetworkManager answering late still gives Wi-Fi its place', async () => {
+    const {env, shown, bar, stop} = await startWith({wifi: true, client: false, connected: 'wifi'},
+        {'extra-toggles': ['Wi-Fi'], 'toggle-layout': ['bluetooth', 'night-light', 'extra', 'do-not-disturb'],
+            'hidden-controls': ['wifi']});
+    assert.deepEqual(shown(), [...SOUND, ...BUILT_IN]);
+    env.qs._network._client = env.nmClient;
+    env.wifi.visible = true;
+    env.wifi.title = 'Wi-Fi';
+    env.wifi.notify('title');
+    env.flush();
+    assert.deepEqual(shown(), [...SOUND, 'bluetooth', 'night-light', 'wifi', 'do-not-disturb']);
+    assert.deepEqual(bar(), ['network']);
+    stop({sameHardware: false});
+});
+
+test('turning Quick Access off while UPower is asked changes nothing afterwards', async () => {
+    const {env, hidden, stop} = await startWith({wifi: true, connected: 'ethernet'}, ARRANGED);
+    assert.equal(env.calls.length, 1);
+    stop();
+    await env.answerUPower(false);
+    assert.equal(hidden(), undefined);
 });

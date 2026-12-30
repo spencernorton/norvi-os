@@ -196,6 +196,28 @@ Extensions that replace a menu's `open` or `close` keep working, and turning
 Quick Access off restores GNOME's behaviour. With animations turned off the
 sheets swap at once.
 
+## Quick Access battery, Wi-Fi and brightness
+
+Quick Access replaces GNOME's status icons with one button. It follows
+GNOME's own items to decide what a computer has: the battery button needs a
+battery or UPS, the Wi-Fi tile an adapter and the brightness slider a
+backlight. Each appears in the sheet while its hardware is there. GNOME's own
+battery and network icons then sit before the button. Turning Quick Access off
+puts them all back in their places.
+
+A control is missing only without its hardware or when `hidden-controls` names
+it. That setting did not exist before, and Wi-Fi was one of the optional
+toggles. On the first start after the update, Quick Access therefore notes
+`wifi` there when all of these are true:
+
+- the sheet was arranged by hand and has no Wi-Fi in it
+- the computer has no battery
+- it is connected, and not over Wi-Fi
+
+It does this once. `gsettings set
+org.gnome.shell.extensions.norvi-quick-access hidden-controls "[]"` brings
+Wi-Fi back.
+
 ## Quick Access audio levels
 
 The optional Quick Access extension draws a lighter segment over the filled
